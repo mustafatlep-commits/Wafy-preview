@@ -93,6 +93,7 @@ async function initCloudAuth(){
   supabaseClient.auth.onAuthStateChange((_event,nextSession)=>{Promise.resolve().then(()=>verifyOwner(nextSession)).catch(e=>{setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');showAuthError('تعذر التحقق من الحساب: '+(e?.message||e))})});
  }catch(e){setAuthStatus('تعذر الاتصال بخدمة تسجيل الدخول. راجع الإنترنت ثم أعد المحاولة.','error');showAuthError('خطأ في تهيئة تسجيل الدخول: '+(e?.message||e))}
 }
+initCloudAuth();
 document.getElementById('authForm').addEventListener('submit',async e=>{
   e.preventDefault();authError.style.display='none';
   const email=document.getElementById('authEmail').value.trim();
@@ -115,7 +116,6 @@ document.getElementById('customerModeBtn').addEventListener('click',()=>{documen
 document.getElementById('backToStaffLogin').addEventListener('click',()=>{document.getElementById('authForm').style.display='block';document.getElementById('customerOtpBox').style.display='none';document.getElementById('customerModeBtn').style.display='block';document.querySelector('.auth-card h2').textContent='تسجيل دخول المالك'});
 document.getElementById('sendCustomerOtp').addEventListener('click',async()=>{const email=document.getElementById('customerEmail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showAuthError('اكتب بريدًا إلكترونيًا صحيحًا.');return}if(!supabaseClient){showAuthError('الاتصال غير جاهز. أعد تحميل الصفحة.');return}const b=document.getElementById('sendCustomerOtp');b.disabled=true;b.textContent='جارٍ إرسال الرابط...';try{const {error}=await supabaseClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;document.getElementById('customerOtpVerify').style.display='block';showAuthError('تم إرسال رابط الدخول. افتح بريدك الإلكتروني واضغط عليه.');}catch(e){showAuthError('تعذر إرسال رابط البريد: '+(e.message||e));}finally{b.disabled=false;b.textContent='إعادة إرسال رابط الدخول';}});
 document.getElementById('customerPortalLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload()});
-initCloudAuth();
 const $=id=>document.getElementById(id);const STORE='wafy_mvp_v2';let state;try{state=JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){state=null}if(!state)state={customers:[],redeems:0,business:'معمل الشفاء للتحاليل الطبية',rate:10,min:100};if(!state.businessProfile)state.businessProfile={name:state.business||'معمل الشفاء للتحاليل الطبية',type:'معمل تحاليل طبية',phone:'',email:'',address:'',description:''};
 if(!Array.isArray(state.rewards))state.rewards=[{id:'r1',name:'خصم 5% على خدمة مؤهلة',cost:100,desc:'خصم وفق سياسة المعمل'},{id:'r2',name:'مكافأة العضو',cost:250,desc:'ميزة يحددها النشاط'},{id:'r3',name:'خصم 10% على خدمة مؤهلة',cost:500,desc:'عند استيفاء شروط الاستبدال'}];
 let activePointsId=null,activeReward=null,activeProfileId=null,showArchivedCustomers=false;function getRewards(){return state.rewards}
