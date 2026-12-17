@@ -62,7 +62,7 @@ async function verifyOwner(session){
  currentUserId=session.user.id;
  const {data:admin,error:adminError}=await supabaseClient.from('platform_admins').select('role').eq('user_id',session.user.id).maybeSingle();
  if(adminError){showAuthError('تعذر التحقق من صلاحيات الحساب. راجع سياسات Supabase. التفاصيل: '+adminError.message);authGate.style.display='grid';return}
- if(admin?.role==='super_admin'){
+ if(['super_admin','Super admin','super admin'].includes(String(admin?.role||'').trim().toLowerCase().replace(/\s+/g,' '))){
   currentRole='super_admin';cloudBusinessId=null;authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';
   document.querySelectorAll('[data-page="admins"]').forEach(x=>x.style.display='none');
   await addLogoutButton();if(typeof initCloudData==='function')initCloudData();return;
