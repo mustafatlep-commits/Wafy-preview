@@ -29,6 +29,16 @@
 /* Keep all private dashboard navigation hidden while the public landing page is visible. */
 #wafyLanding:not([style*="display: none"]) ~ .app,
 #wafyLanding:not([style*="display: none"]) ~ .mobile-nav{display:none!important}
+
+/* Explain the customer journey on the public landing page. */
+.landing-how{padding:35px 0 22px}
+.how-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:24px}
+.how-step{position:relative;background:#fff;border:1px solid #e2edf5;border-radius:16px;padding:20px 17px;box-shadow:0 8px 22px #0c477408;min-width:0}
+.how-step-number{width:34px;height:34px;border-radius:11px;background:#e5f7f5;color:#078f8b;display:grid;place-items:center;font-weight:bold;margin-bottom:13px}
+.how-step h3{font-size:15px;color:#073b67;margin:0 0 8px}
+.how-step p{font-size:12px;color:#71869a;line-height:1.9;margin:0}
+@media(max-width:760px){.how-steps{grid-template-columns:1fr 1fr;gap:10px}.how-step{padding:16px 13px}}
+@media(max-width:420px){.how-steps{grid-template-columns:1fr}.how-step{display:grid;grid-template-columns:36px 1fr;column-gap:11px;align-items:start}.how-step-number{grid-row:1 / span 2;margin:0}.how-step h3{margin-top:2px}}
 </style></head><body>
 <div id="wafyLanding" class="landing">
   <header class="landing-header"><div class="brand"><div class="brandmark">W</div><div><strong>WAFY</strong><small>LOYALTY & REWARDS</small></div></div><button type="button" class="landing-share" id="landingShare">↗ مشاركة التطبيق</button></header>
@@ -41,6 +51,15 @@
     </section>
     <section class="landing-features"><div class="feature-heading"><span>كل ما تحتاجه في منصة واحدة</span><h2>ولاء أسهل.. وإدارة أذكى</h2></div>
       <div class="feature-grid"><article class="feature-card"><div class="feature-icon">▦</div><h3>بطاقات ولاء رقمية</h3><p>بطاقة إلكترونية لكل عميل، سهلة الوصول والاستخدام من الهاتف.</p></article><article class="feature-card"><div class="feature-icon">✧</div><h3>نقاط ومكافآت</h3><p>نظّم رصيد النقاط وحدد المكافآت التي يحصل عليها عملاؤك.</p></article><article class="feature-card"><div class="feature-icon">▥</div><h3>إدارة ومتابعة</h3><p>تابع العملاء وعمليات الاستبدال من لوحة تحكم واضحة.</p></article></div>
+    </section>
+    <section class="landing-how" id="landingHowItWorks" aria-labelledby="landingHowTitle">
+      <div class="feature-heading"><span>ابدأ بسهولة</span><h2 id="landingHowTitle">كيف تعمل WAFY؟</h2><p>رحلة بسيطة من أول تسجيل العميل لحد ما يستفيد من مكافآته.</p></div>
+      <div class="how-steps">
+        <article class="how-step"><div class="how-step-number">١</div><h3>العميل يسجّل</h3><p>يدخل العميل من صفحة «دخول العملاء» باستخدام بريده الإلكتروني المسجل لدى النشاط.</p></article>
+        <article class="how-step"><div class="how-step-number">٢</div><h3>يحصل على بطاقته</h3><p>تظهر بطاقات الولاء المرتبطة ببريده، ويقدر يتابع رصيد نقاطه من هاتفه.</p></article>
+        <article class="how-step"><div class="how-step-number">٣</div><h3>يجمع النقاط</h3><p>النشاط التجاري يضيف النقاط للعميل حسب قواعد برنامج الولاء لديه.</p></article>
+        <article class="how-step"><div class="how-step-number">٤</div><h3>يستبدل المكافآت</h3><p>عندما يصل لرصيد المكافأة، يطلب استبدالها من النشاط التجاري وفق الشروط المحددة.</p></article>
+      </div>
     </section>
     <section class="landing-faq" aria-labelledby="landingFaqTitle">
       <div class="feature-heading"><span>إجابات سريعة</span><h2 id="landingFaqTitle">الأسئلة الشائعة</h2><p>كل ما تحتاج معرفته عن بطاقات WAFY والنقاط والمكافآت.</p></div>
