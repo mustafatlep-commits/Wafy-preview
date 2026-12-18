@@ -39,6 +39,15 @@
 .how-step p{font-size:12px;color:#71869a;line-height:1.9;margin:0}
 @media(max-width:760px){.how-steps{grid-template-columns:1fr 1fr;gap:10px}.how-step{padding:16px 13px}}
 @media(max-width:420px){.how-steps{grid-template-columns:1fr}.how-step{display:grid;grid-template-columns:36px 1fr;column-gap:11px;align-items:start}.how-step-number{grid-row:1 / span 2;margin:0}.how-step h3{margin-top:2px}}
+
+/* Benefits for businesses considering WAFY. */
+.landing-business-benefits{padding:30px 0 24px}
+.business-benefit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:22px}
+.business-benefit{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid #e2edf5;border-radius:16px;padding:19px;box-shadow:0 8px 22px #0c477408}
+.business-benefit-icon{flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:#e7f8f6;color:#078f8b;display:grid;place-items:center;font-size:20px;font-weight:bold}
+.business-benefit h3{font-size:15px;color:#073b67;margin:1px 0 7px}
+.business-benefit p{font-size:12px;color:#71869a;line-height:1.9;margin:0}
+@media(max-width:760px){.business-benefit-grid{grid-template-columns:1fr}.business-benefit{padding:16px}}
 </style></head><body>
 <div id="wafyLanding" class="landing">
   <header class="landing-header"><div class="brand"><div class="brandmark">W</div><div><strong>WAFY</strong><small>LOYALTY & REWARDS</small></div></div><button type="button" class="landing-share" id="landingShare">↗ مشاركة التطبيق</button></header>
@@ -59,6 +68,15 @@
         <article class="how-step"><div class="how-step-number">٢</div><h3>يحصل على بطاقته</h3><p>تظهر بطاقات الولاء المرتبطة ببريده، ويقدر يتابع رصيد نقاطه من هاتفه.</p></article>
         <article class="how-step"><div class="how-step-number">٣</div><h3>يجمع النقاط</h3><p>النشاط التجاري يضيف النقاط للعميل حسب قواعد برنامج الولاء لديه.</p></article>
         <article class="how-step"><div class="how-step-number">٤</div><h3>يستبدل المكافآت</h3><p>عندما يصل لرصيد المكافأة، يطلب استبدالها من النشاط التجاري وفق الشروط المحددة.</p></article>
+      </div>
+    </section>
+    <section class="landing-business-benefits" id="landingBusinessBenefits" aria-labelledby="landingBusinessBenefitsTitle">
+      <div class="feature-heading"><span>لأصحاب الأنشطة التجارية</span><h2 id="landingBusinessBenefitsTitle">خلّي عملاءك يرجعوا لك</h2><p>أدوات ولاء بسيطة تساعدك تنظم علاقتك بعملائك وتقدم لهم سببًا إضافيًا للعودة.</p></div>
+      <div class="business-benefit-grid">
+        <article class="business-benefit"><div class="business-benefit-icon">♡</div><div><h3>علاقة أقوى مع العملاء</h3><p>قدّم برنامج نقاط ومكافآت يشجّع العملاء على تكرار التعامل مع نشاطك.</p></div></article>
+        <article class="business-benefit"><div class="business-benefit-icon">✧</div><div><h3>قواعد مكافآت تناسبك</h3><p>حدد عدد النقاط المطلوبة لكل مكافأة، ونظّم برنامج الولاء بالطريقة المناسبة لنشاطك.</p></div></article>
+        <article class="business-benefit"><div class="business-benefit-icon">▦</div><div><h3>إدارة العملاء والبطاقات</h3><p>تابع بيانات العملاء وبطاقاتهم وأرصدة نقاطهم من لوحة إدارة النشاط.</p></div></article>
+        <article class="business-benefit"><div class="business-benefit-icon">✓</div><div><h3>متابعة استبدال المكافآت</h3><p>راجع طلبات الاستبدال وسجل العمليات لتكون متابعة برنامج الولاء أوضح.</p></div></article>
       </div>
     </section>
     <section class="landing-faq" aria-labelledby="landingFaqTitle">
