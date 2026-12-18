@@ -8,6 +8,7 @@
 
 .auth-gate{position:fixed;inset:0;z-index:20000;background:linear-gradient(135deg,#052b4c,#0879c9);display:grid;place-items:center;padding:18px}.auth-card{width:min(420px,100%);background:#fff;border-radius:20px;padding:25px;box-shadow:0 25px 80px #001b3866}.auth-card h2{margin:0 0 8px;color:#073b67}.auth-card p{color:#71869a;font-size:13px;line-height:1.7}.auth-card input{width:100%;padding:13px;border:1px solid #e2edf5;border-radius:10px;margin-top:7px}.auth-card label{display:block;margin:14px 0;font-size:13px}.auth-error{color:#a33;background:#fff0f0;border-radius:9px;padding:10px;font-size:12px;display:none;line-height:1.6}.auth-meta{font-size:11px;color:#71869a;margin-top:13px;line-height:1.7}.auth-cloud-status{padding:10px 12px;border-radius:10px;background:#eef7fb;color:#315d78;font-size:12px;line-height:1.7;margin:12px 0}.auth-cloud-status.error{background:#fff0f0;color:#9b3333}.auth-cloud-status.ok{background:#e9f8f3;color:#08745f}
 .app.platform-admin-mode #openBusinessProfile,.app.platform-admin-mode #avatarProfile,.app.platform-admin-mode #cloudStatus,.app.platform-admin-mode .nav [data-page]:not([data-page^="platform-"]),.mobile-nav.platform-admin-mode [data-page]:not([data-page^="platform-"]){display:none!important}
+.app.platform-admin-mode .nav [data-page^="platform-"]{display:block!important}.mobile-nav.platform-admin-mode [data-page^="platform-"]{display:grid!important}
 .app.platform-admin-mode .topbar .sub{font-size:0}
 .app.platform-admin-mode .topbar .sub:after{content:"إدارة الأنشطة التجارية والمشاركين والاشتراكات";font-size:12px}
 .mobile-nav.platform-admin-mode{justify-content:start;grid-template-columns:repeat(6,minmax(58px,1fr));overflow-x:auto}
@@ -82,9 +83,8 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  if(adminError){showAuthError('تعذر التحقق من صلاحيات الحساب. راجع سياسات Supabase. التفاصيل: '+adminError.message);authGate.style.display='grid';return}
  const normalizedRole=String(admin?.role||'').trim().toLowerCase().replace(/\s+/g,' ');
  if(requestedMode!=='business_owner'&&(normalizedRole==='super_admin'||normalizedRole==='super admin')){
-  currentRole='super_admin';cloudBusinessId=null;authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';app.classList.add('platform-admin-mode');document.querySelector('.mobile-nav').classList.add('platform-admin-mode');document.getElementById('platformNav').style.display='block';document.getElementById('platformMobileNav').style.display='grid';
-  document.querySelectorAll('[data-page="platform"]').forEach(x=>x.style.display='');
-  $('topTitle').textContent='إدارة منصة WAFY';await addLogoutButton();showPage('platform');return;
+  currentRole='super_admin';cloudBusinessId=null;authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';app.classList.add('platform-admin-mode');document.querySelector('.mobile-nav').classList.add('platform-admin-mode');document.querySelectorAll('.nav [data-page^="platform-"]').forEach(x=>x.style.display='block');document.querySelectorAll('.mobile-nav [data-page^="platform-"]').forEach(x=>x.style.display='grid');
+  $('topTitle').textContent='إدارة منصة WAFY';await addLogoutButton();showPage('platform-overview');return;
  }
  const membership=await supabaseClient.rpc('wafy_my_business');
  if(requestedMode==='business_owner'&&!membership.error&&membership.data?.length){
