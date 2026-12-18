@@ -44,3 +44,12 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.wafy_platform_create_business(text, text, text, text, text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.wafy_platform_create_business(text, text, text, text, text, uuid) TO authenticated;
+
+-- Explicit platform-level access to participant records, independent of business membership.
+DROP POLICY IF EXISTS platform_admin_manage_business_members ON public.business_members;
+CREATE POLICY platform_admin_manage_business_members
+  ON public.business_members
+  FOR ALL
+  TO authenticated
+  USING (COALESCE(public.is_platform_admin(), false))
+  WITH CHECK (COALESCE(public.is_platform_admin(), false));
