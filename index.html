@@ -8,7 +8,7 @@
 
 .auth-gate{position:fixed;inset:0;z-index:20000;background:linear-gradient(135deg,#052b4c,#0879c9);display:grid;place-items:center;padding:18px}.auth-card{width:min(420px,100%);background:#fff;border-radius:20px;padding:25px;box-shadow:0 25px 80px #001b3866}.auth-card h2{margin:0 0 8px;color:#073b67}.auth-card p{color:#71869a;font-size:13px;line-height:1.7}.auth-card input{width:100%;padding:13px;border:1px solid #e2edf5;border-radius:10px;margin-top:7px}.auth-card label{display:block;margin:14px 0;font-size:13px}.auth-error{color:#a33;background:#fff0f0;border-radius:9px;padding:10px;font-size:12px;display:none;line-height:1.6}.auth-meta{font-size:11px;color:#71869a;margin-top:13px;line-height:1.7}.auth-cloud-status{padding:10px 12px;border-radius:10px;background:#eef7fb;color:#315d78;font-size:12px;line-height:1.7;margin:12px 0}.auth-cloud-status.error{background:#fff0f0;color:#9b3333}.auth-cloud-status.ok{background:#e9f8f3;color:#08745f}
 </style></head><body>
-<div class="auth-gate" id="authGate"><div class="auth-card"><div class="brand" style="margin-bottom:18px"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Cloud sign-in · WAFY 1.0 Email Test</small></div></div><h2>تسجيل دخول المالك</h2><p>سجّل الدخول بحسابك المسجل بالفعل في Supabase. هذه المرحلة تتحقق من الهوية ودور Super Admin فقط.</p><form id="authForm"><label>البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" required></label><label>كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="primary" id="authSubmit" type="submit" style="width:100%">تسجيل الدخول</button></form><div class="auth-cloud-status" id="authCloudStatus" role="status" aria-live="polite">جارٍ تهيئة الاتصال الآمن...</div><div class="auth-error" id="authError" role="alert"></div><button type="button" class="secondary" id="customerModeBtn" style="width:100%;margin-top:12px">أنا عميل وأريد الدخول بالبريد الإلكتروني</button>
+<div class="auth-gate" id="authGate"><div class="auth-card"><div class="brand" style="margin-bottom:18px"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Cloud sign-in · WAFY 1.0 Email Test</small></div></div><h2>تسجيل دخول الإدارة</h2><p>اختر لوحة التحكم، ثم استخدم البريد الإلكتروني وكلمة المرور المسجلين بالفعل.</p><div class="profile-actions" style="margin:12px 0"><button type="button" class="primary" id="platformLoginMode">دخول إدارة المنصة</button><button type="button" class="secondary" id="businessLoginMode">دخول إدارة المعمل</button></div><form id="authForm"><label>البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" required></label><label>كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="primary" id="authSubmit" type="submit" style="width:100%">تسجيل الدخول</button></form><div class="auth-cloud-status" id="authCloudStatus" role="status" aria-live="polite">جارٍ تهيئة الاتصال الآمن...</div><div class="auth-error" id="authError" role="alert"></div><button type="button" class="secondary" id="customerModeBtn" style="width:100%;margin-top:12px">أنا عميل وأريد الدخول بالبريد الإلكتروني</button>
 <div id="customerOtpBox" style="display:none;margin-top:14px"><p>أدخل البريد الإلكتروني المسجل لدى المعمل. سنرسل لك رابط دخول على بريدك، بدون SMS.</p><label>البريد الإلكتروني<input id="customerEmail" type="email" autocomplete="email" placeholder="name@example.com"></label><button class="primary" id="sendCustomerOtp" type="button" style="width:100%">إرسال رابط الدخول</button><div id="customerOtpVerify" style="display:none;font-size:12px;line-height:1.7;color:#087f82;margin-top:10px">تم إرسال رابط الدخول. افتح بريدك واضغط على الرابط، وسيتم فتح بطاقة WAFY تلقائياً.</div><button class="secondary" id="backToStaffLogin" type="button" style="width:100%;margin-top:8px">العودة لدخول الإدارة</button></div>
 <div class="auth-meta">لن يتم إنشاء حساب جديد من هذه الشاشة. لا تشارك كلمة المرور أو مفاتيح سرية مع أي شخص.</div></div></div>
 <div id="customerPortal" style="display:none;position:fixed;inset:0;z-index:20001;background:#f3f8fc;overflow:auto;padding:22px"><div style="max-width:620px;margin:25px auto"><div class="panel"><div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">بطاقات الولاء الخاصة بك</small></div></div><div id="customerCardsContent" style="margin-top:20px"></div><button id="customerPortalLogout" class="secondary" style="margin-top:18px">تسجيل الخروج</button></div></div></div>
@@ -50,7 +50,7 @@
 (()=>{'use strict';
 const SUPABASE_URL='https://ivgfjxrjiqfhblnwjihr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_kAmJEdrkHA84PXZ2on1O0A_Iaf7JvA8';
-let supabaseClient=null,currentUserId=null,currentRole=null;
+let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode='super_admin';
 const authGate=document.getElementById('authGate');
 const authError=document.getElementById('authError');
 function showAuthError(message){authError.textContent=message;authError.style.display='block'}
@@ -67,24 +67,30 @@ function renderCustomerPortal(cards){
  body.innerHTML=cards.map((c,i)=>`<div class="panel" style="margin-top:14px"><div class="customer-card"><div><small>WAFY · LOYALTY MEMBER</small><h2>${safe(c.customer_name||'عضو WAFY')}</h2><small>${safe(c.business_name||'')}</small><h2 style="margin-top:18px">${Number(c.points_balance||0).toLocaleString('en-US')} نقطة</h2><small>رصيدك الحالي</small><div style="margin-top:8px;font-size:12px">رقم العضوية: ${safe(c.card_number||'—')}</div></div><div class="qrbox"><div id="customerQr${i}" style="width:112px;height:112px;margin:auto"></div><small style="display:block;margin-top:6px">اعرض الكود عند الزيارة</small></div></div></div>`).join('');
  cards.forEach((c,i)=>{if(c.qr_token&&window.QRCode)new QRCode(document.getElementById('customerQr'+i),{text:c.qr_token,width:112,height:112,colorDark:'#073b67',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});});
 }
-async function verifyOwner(session){
+async function verifyOwner(session,requestedMode=staffLoginMode){
  const app=document.querySelector('.app');
  if(!session){currentRole=null;authGate.style.display='grid';document.getElementById('customerPortal').style.display='none';app.style.display='';return}
  currentUserId=session.user.id;
  const {data:admin,error:adminError}=await supabaseClient.from('platform_admins').select('role').eq('user_id',session.user.id).maybeSingle();
  if(adminError){showAuthError('تعذر التحقق من صلاحيات الحساب. راجع سياسات Supabase. التفاصيل: '+adminError.message);authGate.style.display='grid';return}
  const normalizedRole=String(admin?.role||'').trim().toLowerCase().replace(/\s+/g,' ');
- if(normalizedRole==='super_admin'||normalizedRole==='super admin'){
+ if(requestedMode!=='business_owner'&&(normalizedRole==='super_admin'||normalizedRole==='super admin')){
   currentRole='super_admin';cloudBusinessId=null;authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';document.getElementById('platformNav').style.display='block';document.getElementById('platformMobileNav').style.display='grid';
   document.querySelectorAll('[data-page="admins"]').forEach(x=>x.style.display='none');
   await addLogoutButton();if(typeof initCloudData==='function')initCloudData();return;
  }
  const membership=await supabaseClient.rpc('wafy_my_business');
- if(!membership.error&&membership.data?.length){
+ if(requestedMode==='business_owner'&&!membership.error&&membership.data?.length){
   currentRole='business_owner';cloudBusinessId=membership.data[0].business_id;authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';
   document.querySelectorAll('[data-page="admins"]').forEach(x=>x.style.display='none');
   document.querySelectorAll('[data-page="dashboard"]').forEach(x=>{x.innerHTML=x.closest('.mobile-nav')?'<span>⌂</span><span>لوحة المعمل</span>':'لوحة المعمل'});
   await addLogoutButton();if(typeof initCloudData==='function')initCloudData();return;
+ }
+ if(requestedMode==='business_owner'){
+  await supabaseClient.auth.signOut();currentRole=null;authGate.style.display='grid';app.style.display='';showAuthError('هذا الحساب لا يملك صلاحية صاحب المعمل أو لا توجد له مشاركة نشطة.');return;
+ }
+ if(requestedMode==='super_admin'&&normalizedRole!=='super_admin'&&normalizedRole!=='super admin'){
+  await supabaseClient.auth.signOut();currentRole=null;authGate.style.display='grid';app.style.display='';showAuthError('هذا الحساب ليس لديه صلاحية إدارة المنصة. اختر دخول إدارة المعمل إذا كنت صاحب نشاط.');return;
  }
  const cards=await supabaseClient.rpc('wafy_my_cards');
  if(!cards.error&&Array.isArray(cards.data)&&cards.data.length){currentRole='customer';authGate.style.display='none';renderCustomerPortal(cards.data);return;}
@@ -99,12 +105,14 @@ async function initCloudAuth(){
   const {data,error}=await supabaseClient.auth.getSession();
   if(error)throw error;
   setAuthStatus('الاتصال بخدمة تسجيل الدخول جاهز. يمكنك تسجيل الدخول.','ok');
-  await verifyOwner(data?.session||null);
-  supabaseClient.auth.onAuthStateChange((_event,nextSession)=>{Promise.resolve().then(()=>verifyOwner(nextSession)).catch(e=>{setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');showAuthError('تعذر التحقق من الحساب: '+(e?.message||e))})});
+  await verifyOwner(data?.session||null,staffLoginMode);
+  supabaseClient.auth.onAuthStateChange((_event,nextSession)=>{Promise.resolve().then(()=>verifyOwner(nextSession,staffLoginMode)).catch(e=>{setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');showAuthError('تعذر التحقق من الحساب: '+(e?.message||e))})});
  }catch(e){setAuthStatus('تعذر الاتصال بخدمة تسجيل الدخول. راجع الإنترنت ثم أعد المحاولة.','error');showAuthError('خطأ في تهيئة تسجيل الدخول: '+(e?.message||e))}
 }
 initCloudAuth();
-document.getElementById('authForm').addEventListener('submit',async e=>{
+document.getElementById('platformLoginMode').addEventListener('click',()=>{staffLoginMode='super_admin';document.getElementById('platformLoginMode').className='primary';document.getElementById('businessLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المنصة';authError.style.display='none';});
+ document.getElementById('businessLoginMode').addEventListener('click',()=>{staffLoginMode='business_owner';document.getElementById('businessLoginMode').className='primary';document.getElementById('platformLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المعمل';authError.style.display='none';});
+ document.getElementById('authForm').addEventListener('submit',async e=>{
   e.preventDefault();authError.style.display='none';
   const email=document.getElementById('authEmail').value.trim();
   const password=document.getElementById('authPassword').value;
@@ -114,7 +122,7 @@ document.getElementById('authForm').addEventListener('submit',async e=>{
   try{
    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
    if(error)throw error;
-   await verifyOwner(data.session);
+   await verifyOwner(data.session,staffLoginMode);
    setAuthStatus('تم تسجيل الدخول والتحقق من الحساب.','ok');
   }catch(err){showAuthError('تعذر تسجيل الدخول: '+(err?.message||String(err)));setAuthStatus('لم يكتمل تسجيل الدخول. راجع رسالة الخطأ وحاول مرة أخرى.','error')}
   finally{setAuthBusy(false)}
@@ -122,8 +130,8 @@ document.getElementById('authForm').addEventListener('submit',async e=>{
 window.addEventListener('unhandledrejection',e=>{const m=e.reason?.message||String(e.reason||'خطأ غير معروف');setAuthStatus('حدث خطأ غير متوقع أثناء تشغيل التطبيق.','error');showAuthError('تفاصيل الخطأ: '+m)});
 
 function normalizeEgyptPhone(value){let p=String(value||'').replace(/[^0-9+]/g,'');if(p.startsWith('0'))p='+2'+p;if(p.startsWith('20')&&!p.startsWith('+'))p='+'+p;return p;}
-document.getElementById('customerModeBtn').addEventListener('click',()=>{document.getElementById('authForm').style.display='none';document.getElementById('customerOtpBox').style.display='block';document.getElementById('customerModeBtn').style.display='none';document.querySelector('.auth-card h2').textContent='دخول العميل'});
-document.getElementById('backToStaffLogin').addEventListener('click',()=>{document.getElementById('authForm').style.display='block';document.getElementById('customerOtpBox').style.display='none';document.getElementById('customerModeBtn').style.display='block';document.querySelector('.auth-card h2').textContent='تسجيل دخول المالك'});
+document.getElementById('customerModeBtn').addEventListener('click',()=>{document.getElementById('authForm').style.display='none';document.getElementById('customerOtpBox').style.display='block';document.getElementById('customerModeBtn').style.display='none';staffLoginMode='customer';document.querySelector('.auth-card h2').textContent='دخول العميل'});
+document.getElementById('backToStaffLogin').addEventListener('click',()=>{document.getElementById('authForm').style.display='block';document.getElementById('customerOtpBox').style.display='none';document.getElementById('customerModeBtn').style.display='block';staffLoginMode='super_admin';document.getElementById('platformLoginMode').className='primary';document.getElementById('businessLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المنصة'});
 document.getElementById('sendCustomerOtp').addEventListener('click',async()=>{const email=document.getElementById('customerEmail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showAuthError('اكتب بريدًا إلكترونيًا صحيحًا.');return}if(!supabaseClient){showAuthError('الاتصال غير جاهز. أعد تحميل الصفحة.');return}const b=document.getElementById('sendCustomerOtp');b.disabled=true;b.textContent='جارٍ إرسال الرابط...';try{const {error}=await supabaseClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;document.getElementById('customerOtpVerify').style.display='block';showAuthError('تم إرسال رابط الدخول. افتح بريدك الإلكتروني واضغط عليه.');}catch(e){showAuthError('تعذر إرسال رابط البريد: '+(e.message||e));}finally{b.disabled=false;b.textContent='إعادة إرسال رابط الدخول';}});
 document.getElementById('customerPortalLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload()});
 const $=id=>document.getElementById(id);const STORE='wafy_mvp_v2';let state;try{state=JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){state=null}if(!state)state={customers:[],redeems:0,business:'معمل الشفاء للتحاليل الطبية',rate:10,min:100};if(!state.businessProfile)state.businessProfile={name:state.business||'معمل الشفاء للتحاليل الطبية',type:'معمل تحاليل طبية',phone:'',email:'',address:'',description:''};
