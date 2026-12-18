@@ -435,7 +435,9 @@ async function updatePlatformRow(table,id,values,confirmText){
  if(!confirm(confirmText))return;
  const {error}=await supabaseClient.from(table).update(values).eq('id',id);
  if(error){alert('تعذر تنفيذ التغيير: '+error.message);return;}
- await loadPlatformData();alert('تم حفظ async function createPlatformBusiness(){
+ await loadPlatformData();alert('تم حفظ التغيير.');
+}
+async function createPlatformBusiness(){
  if(currentRole!=='super_admin')return;
  const name=$('platformNewName').value.trim(),category=$('platformNewCategory').value.trim(),phone=$('platformNewPhone').value.trim(),email=$('platformNewEmail').value.trim(),address=$('platformNewAddress').value.trim(),ownerEmail=$('platformNewOwnerEmail').value.trim().toLowerCase();
  if(!name||!ownerEmail){alert('أدخل اسم النشاط والبريد الإلكتروني لحساب المالك.');return}
@@ -444,7 +446,6 @@ async function updatePlatformRow(table,id,values,confirmText){
  try{const {data,error}=await supabaseClient.rpc('wafy_platform_create_business',{p_name:name,p_category:category||null,p_phone:phone||null,p_email:email||null,p_address:address||null,p_owner_email:ownerEmail});if(error)throw error;const result=Array.isArray(data)?data[0]:data;if(!result?.success)throw new Error('لم يؤكد الخادم إنشاء النشاط.');['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');$('platformCreateStatus').textContent='تم إنشاء النشاط وربط حساب صاحبه.';await loadPlatformData();alert('تم إنشاء النشاط بنجاح.');}
  catch(e){$('platformCreateStatus').textContent='تعذر الإنشاء: '+(e.message||e);alert('تعذر إنشاء النشاط: '+(e.message||e));}
  finally{btn.disabled=false;btn.textContent='إنشاء النشاط وربط صاحبه';}
-}ربط صاحبه';}
 }
 function openModal(id){$(id).classList.add('show')}function closeModal(id){$(id).classList.remove('show')}
 function addCustomer(){const name=$('newName').value.trim(),phone=$('newPhone').value.trim(),email=$('newEmail').value.trim().toLowerCase();if(!name||!phone||!email){alert('أدخل اسم العميل ورقم الهاتف والبريد الإلكتروني. البريد مطلوب لتجربة دخول العميل.');return}if(!/^[+0-9\s-]{8,18}$/.test(phone)){alert('رقم الهاتف غير صحيح.');return}if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('البريد الإلكتروني غير صحيح.');return}if(state.customers.some(c=>c.phone===phone||c.email===email)){alert('رقم الهاتف أو البريد الإلكتروني مسجل بالفعل.');return}const next=1001+state.customers.reduce((m,c)=>Math.max(m,Number(c.id.slice(4))||1000),1000)-1000;const c={id:'WFY-'+next,name,phone,email,points:0,created:new Date().toISOString()};state.customers.push(c);$('newName').value='';$('newPhone').value='';$('newEmail').value='';closeModal('addModal');persist();showPage('card');$('cardCustomer').value=c.id;renderCard();alert('تم تسجيل العميل وإصدار بطاقة العضوية التجريبية بنجاح.')}
