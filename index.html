@@ -123,12 +123,23 @@ let cloudBusinessId=null,cloudSyncPromise=Promise.resolve(),cloudPointCache={},c
 function setCloudStatus(msg,ok=false){const el=document.getElementById('cloudStatus');if(el){el.textContent='☁️ حالة السحابة: '+msg;el.style.borderRightColor=ok?'#23966b':'#d69b32'}}
 function persist(){localStorage.setItem(STORE,JSON.stringify(state));render();if(supabaseClient&&cloudBusinessId)syncCloudState().catch(e=>setCloudStatus('تعذر الحفظ: '+(e.message||e),false))}
 async function ensureCloudBusiness(){
- if(currentRole==='business_owner'&&cloudBusinessId)return;
- const name=(state.businessProfile?.name||state.business||'معمل الشفاء للتحاليل الطبية').trim();
- const q=await supabaseClient.from('businesses').select('id,name').eq('name',name).limit(1).maybeSingle();
- if(q.error)throw q.error;
- if(!q.data)throw new Error('لم يتم العثور على النشاط المسجل. لن ننشئ نشاطاً جديداً تلقائياً.');
- cloudBusinessId=q.data.id;
+ if(cloudBusinessId)return;
+ if(currentRole==='super_admin'){
+  const membership=await supabaseClient.rpc('wafy_my_business');
+  if(membership.error)throw membership.error;
+  const ownMembership=Array.isArray(membership.data)?membership.data.find(x=>x.business_id==='c900c90b-a3b1-40c2-8ddc-a4add4ece19f'):null;
+  if(!ownMembership)throw new Error('حساب Super Admin غير مرتبط بعضوية نشطة في معمل الشفاء.');
+  cloudBusinessId=ownMembership.business_id;
+  return;
+ }
+ if(currentRole==='business_owner'){
+  const membership=await supabaseClient.rpc('wafy_my_business');
+  if(membership.error)throw membership.error;
+  if(!Array.isArray(membership.data)||!membership.data.length)throw new Error('لم يتم العثور على عضوية المعمل لهذا الحساب.');
+  cloudBusinessId=membership.data[0].business_id;
+  return;
+ }
+ throw new Error('لا توجد صلاحية لإدارة نشاط تجاري بهذا الحساب.');
 }
 async function loadCloudState(){
  setCloudStatus('جارٍ تحميل بيانات النشاط...');
