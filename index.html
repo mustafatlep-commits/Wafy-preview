@@ -50,7 +50,7 @@
 (()=>{'use strict';
 const SUPABASE_URL='https://ivgfjxrjiqfhblnwjihr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_kAmJEdrkHA84PXZ2on1O0A_Iaf7JvA8';
-let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode='super_admin';
+let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':'super_admin';
 const authGate=document.getElementById('authGate');
 const authError=document.getElementById('authError');
 function showAuthError(message){authError.textContent=message;authError.style.display='block'}
@@ -110,8 +110,8 @@ async function initCloudAuth(){
  }catch(e){setAuthStatus('تعذر الاتصال بخدمة تسجيل الدخول. راجع الإنترنت ثم أعد المحاولة.','error');showAuthError('خطأ في تهيئة تسجيل الدخول: '+(e?.message||e))}
 }
 initCloudAuth();
-document.getElementById('platformLoginMode').addEventListener('click',()=>{staffLoginMode='super_admin';document.getElementById('platformLoginMode').className='primary';document.getElementById('businessLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المنصة';authError.style.display='none';});
- document.getElementById('businessLoginMode').addEventListener('click',()=>{staffLoginMode='business_owner';document.getElementById('businessLoginMode').className='primary';document.getElementById('platformLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المعمل';authError.style.display='none';});
+document.getElementById('platformLoginMode').addEventListener('click',()=>{staffLoginMode='super_admin';localStorage.setItem('wafy_staff_login_mode','super_admin');document.getElementById('platformLoginMode').className='primary';document.getElementById('businessLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المنصة';authError.style.display='none';});
+ document.getElementById('businessLoginMode').addEventListener('click',()=>{staffLoginMode='business_owner';localStorage.setItem('wafy_staff_login_mode','business_owner');document.getElementById('businessLoginMode').className='primary';document.getElementById('platformLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المعمل';authError.style.display='none';});
  document.getElementById('authForm').addEventListener('submit',async e=>{
   e.preventDefault();authError.style.display='none';
   const email=document.getElementById('authEmail').value.trim();
