@@ -410,7 +410,7 @@ async function loadPlatformData(){
  const since30=Date.now()-30*24*60*60*1000;
  $('reportBusinesses').textContent=businesses.length;$('reportMembers').textContent=activeMembers;
  $('reportNewBusinesses30').textContent=businesses.filter(x=>x.created_at&&new Date(x.created_at).getTime()>=since30).length;
- $('reportNewSubs30').textContent=subs.filter(x=>x.created_at&&new Date(x.created_at).getTime()>=since30).length;
+ $('reportNewSubs30').textContent=subs.filter(x=>x.starts_at&&new Date(x.starts_at).getTime()>=since30).length;
  $('reportUpdatedAt').textContent='آخر تحديث: '+new Date().toLocaleString('ar-EG')+' — فترة النمو: آخر 30 يومًا.';
  if(paymentStats.error){['reportPaymentsPending','reportPaymentsApproved','reportPaymentsRejected','reportPaymentsTotal'].forEach(id=>$(id).textContent='غير متاح');$('reportPaymentsNote').textContent='تعذر قراءة طلبات الدفع: '+paymentStats.error.message;}
  else{const requests=paymentStats.data||[];$('reportPaymentsPending').textContent=requests.filter(x=>x.status==='pending').length;$('reportPaymentsApproved').textContent=requests.filter(x=>x.status==='approved').length;$('reportPaymentsRejected').textContent=requests.filter(x=>x.status==='rejected').length;$('reportPaymentsTotal').textContent=requests.length;$('reportPaymentsNote').textContent='من آخر '+requests.length+' طلب دفع تم تحميله. الأرقام لطلبات الدفع فقط وليست إجمالي مبالغ محصلة.';}
