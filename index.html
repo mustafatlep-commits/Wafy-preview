@@ -357,6 +357,8 @@ async function reviewPlatformPayment(id,decision,button){
  try{
   const {error}=await supabaseClient.rpc('wafy_review_payment_request',{p_request_id:id,p_decision:decision,p_notes:null});
   if(error)throw error;
+  const requestInfo=await supabaseClient.from('payment_requests').select('business_id').eq('id',id).maybeSingle();
+  await logPlatformAction(approved?'payment_request.approved':'payment_request.rejected',{decision:approved?'approved':'rejected'},requestInfo.error?null:requestInfo.data?.business_id||null);
   alert(approved?'تم اعتماد الدفع وتحديث الاشتراك.':'تم رفض طلب الدفع.');
   await loadPlatformPaymentRequests();await loadPlatformData();
  }catch(e){alert('تعذر تنفيذ المراجعة: '+(e.message||e)+'\nتأكد من تنفيذ دالة SQL الخاصة بمراجعة الدفع.');button.disabled=false;}
@@ -412,23 +414,40 @@ async function loadPlatformData(){
  $('platformTrialAlerts').textContent=trialAlerts.length?trialAlerts.map(x=>x.remaining<=0?'انتهت تجربة '+x.business+'. يلزم التواصل مع صاحب النشاط لتجديد الاشتراك.':'تنبيه: تنتهي تجربة '+x.business+' خلال '+(x.remaining<60*60*1000?'أقل من ساعة':Math.ceil(x.remaining/(60*60*1000))+' ساعة')+'.').join(' | '):'لا توجد تجارب مجانية تنتهي خلال الـ 24 ساعة القادمة.';
  $('platformSubscriptionRows').innerHTML=subs.length?subs.map(x=>'<tr><td>'+safe(byId.get(x.business_id)?.name||x.business_id)+'</td><td>'+safe(x.status)+'</td><td>'+safe(x.starts_at?new Date(x.starts_at).toLocaleDateString('ar-EG'):'—')+'</td><td>'+safe(x.ends_at?new Date(x.ends_at).toLocaleDateString('ar-EG'):'—')+'</td><td><button class="secondary" data-subscription-status="'+safe(x.id)+'" data-next-status="'+(x.status==='active'?'suspended':'active')+'">'+(x.status==='active'?'إيقاف الاشتراك':'تفعيل الاشتراك')+'</button></td></tr>').join(''):'<tr><td colspan="5" class="empty">لا توجد اشتراكات مسجلة.</td></tr>';
 }
+async function logPlatformAction(action,details={},businessId=null){
+ if(currentRole!=='super_admin'||!supabaseClient)return;
+ try{
+  const {error}=await supabaseClient.rpc('wafy_log_platform_action',{p_action:action,p_details:details,p_business_id:businessId});
+  if(error)throw error;
+ }catch(e){console.warn('تعذر تسجيل العملية الإدارية:',action,e.message||e);}
+}
+const auditActionLabels={
+ 'business.created':'إنشاء نشاط تجاري','business.updated':'تعديل بيانات نشاط',
+ 'business.status_changed':'تغيير حالة نشاط','member.status_changed':'تغيير حالة مشارك',
+ 'subscription.status_changed':'تغيير حالة اشتراك','payment_request.approved':'اعتماد طلب دفع',
+ 'payment_request.rejected':'رفض طلب دفع'
+};
 async function loadPlatformAuditLog(){
  const status=$('auditLogStatus'),head=$('auditLogHead'),rows=$('auditLogRows');
- if(!status||!head||!rows)return;
+ if(!status||!head||!rows||currentRole!=='super_admin'||!supabaseClient)return;
  status.textContent='جارٍ تحميل آخر العمليات...';
  try{
-  const {data,error}=await supabaseClient.from('audit_logs').select('*').limit(30);
-  if(error)throw error;
-  const entries=data||[];
-  if(!entries.length){head.innerHTML='';rows.innerHTML='<tr><td class="empty">لا توجد عمليات مسجلة، أو لا توجد سجلات متاحة لهذا الحساب.</td></tr>';status.textContent='تم فحص جدول audit_logs.';return;}
-  const keys=Object.keys(entries[0]).slice(0,5);
-  head.innerHTML='<tr>'+keys.map(k=>'<th>'+safe(k)+'</th>').join('')+'</tr>';
-  rows.innerHTML=entries.map(entry=>'<tr>'+keys.map(k=>'<td>'+safe(typeof entry[k]==='object'&&entry[k]!==null?JSON.stringify(entry[k]):entry[k]??'—')+'</td>').join('')+'</tr>').join('');
-  status.textContent='عرض آخر '+entries.length+' سجل متاح.';
+  const [logs,businesses]=await Promise.all([
+   supabaseClient.from('audit_logs').select('id,business_id,user_id,action,details,created_at').order('created_at',{ascending:false}).limit(50),
+   supabaseClient.from('businesses').select('id,name')
+  ]);
+  if(logs.error)throw logs.error;if(businesses.error)throw businesses.error;
+  const entries=logs.data||[],names=new Map((businesses.data||[]).map(x=>[x.id,x.name]));
+  head.innerHTML='<tr><th>العملية</th><th>النشاط</th><th>التفاصيل</th><th>المسؤول</th><th>التاريخ والوقت</th></tr>';
+  if(!entries.length){rows.innerHTML='<tr><td colspan="5" class="empty">لا توجد عمليات مسجلة حتى الآن. ستظهر هنا العمليات الجديدة بعد تفعيل التسجيل.</td></tr>';status.textContent='تم فحص سجل العمليات؛ لا توجد سجلات بعد.';return;}
+  rows.innerHTML=entries.map(x=>{
+   const details=x.details&&typeof x.details==='object'?Object.entries(x.details).map(([k,v])=>k+': '+(v===null?'—':typeof v==='object'?JSON.stringify(v):String(v))).join(' · '):String(x.details||'—');
+   return '<tr><td><b>'+safe(auditActionLabels[x.action]||x.action||'عملية إدارية')+'</b></td><td>'+safe(names.get(x.business_id)|| (x.business_id?'نشاط غير معروف':'إدارة المنصة'))+'</td><td>'+safe(details||'—')+'</td><td>مسؤول المنصة</td><td>'+safe(formatDateTime(x.created_at))+'</td></tr>';
+  }).join('');
+  status.textContent='عرض آخر '+entries.length+' عملية مسجلة.';
  }catch(e){
-  head.innerHTML='';
-  rows.innerHTML='<tr><td class="empty">تعذر قراءة سجل العمليات: '+safe(e.message||e)+'</td></tr>';
-  status.textContent='سجل العمليات غير متاح حاليًا. لم يتم إنشاء أو تعديل أي سجل.';
+  head.innerHTML='';rows.innerHTML='<tr><td class="empty">تعذر قراءة سجل العمليات: '+safe(e.message||e)+'</td></tr>';
+  status.textContent='سجل العمليات غير متاح حاليًا.';
  }
 }
 async function openPlatformBusinessDetails(id){
@@ -453,7 +472,7 @@ async function savePlatformBusinessDetails(){
  if(!id||!name){alert('اسم النشاط مطلوب.');return}
  const phone=$('platformDetailPhone').value.trim(),email=$('platformDetailEmail').value.trim(),ownerName=$('platformDetailOwnerName').value.trim();if(phone&&!/^\d{11}$/.test(phone)){alert('رقم الهاتف غير صالح. يجب إدخال 11 رقمًا بالضبط.');$('platformDetailPhone').focus();return}if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('البريد الإلكتروني غير صالح.');$('platformDetailEmail').focus();return}const values={name,category:$('platformDetailCategory').value.trim()||null,phone:phone||null,email:email||null,address:$('platformDetailAddress').value.trim()||null,owner_name:ownerName||null};
  const btn=$('savePlatformBusinessDetails');btn.disabled=true;btn.textContent='جارٍ الحفظ...';
- try{const {error}=await supabaseClient.from('businesses').update(values).eq('id',id);if(error)throw error;$('platformDetailStatus').textContent='تم حفظ بيانات النشاط.';await loadPlatformData();alert('تم تحديث بيانات النشاط بنجاح.');}
+ try{const {error}=await supabaseClient.from('businesses').update(values).eq('id',id);if(error)throw error;await logPlatformAction('business.updated',{business_name:name,updated_fields:['name','category','phone','email','address','owner_name']},id);$('platformDetailStatus').textContent='تم حفظ بيانات النشاط.';await loadPlatformData();alert('تم تحديث بيانات النشاط بنجاح.');}
  catch(e){$('platformDetailStatus').textContent='تعذر حفظ التعديلات: '+(e.message||e);alert('تعذر حفظ التعديلات: '+(e.message||e));}
  finally{btn.disabled=false;btn.textContent='حفظ التعديلات';}
 }
@@ -462,6 +481,14 @@ async function updatePlatformRow(table,id,values,confirmText){
  if(!confirm(confirmText))return;
  const {error}=await supabaseClient.from(table).update(values).eq('id',id);
  if(error){alert('تعذر تنفيذ التغيير: '+error.message);return;}
+ const action=table==='businesses'?'business.status_changed':table==='business_members'?'member.status_changed':'subscription.status_changed';
+ const detail={record_id:id,...values};
+ let businessId=table==='businesses'?id:null;
+ if(table==='business_members'||table==='subscriptions'){
+  const lookup=await supabaseClient.from(table).select('business_id').eq('id',id).maybeSingle();
+  if(!lookup.error)businessId=lookup.data?.business_id||null;
+ }
+ await logPlatformAction(action,detail,businessId);
  await loadPlatformData();alert('تم حفظ التغيير.');
 }
 async function createPlatformBusiness(){
@@ -471,7 +498,7 @@ async function createPlatformBusiness(){
  if(phone&&!/^\d{11}$/.test(phone)){alert('رقم الهاتف غير صالح. يجب إدخال 11 رقمًا بالضبط.');$('platformNewPhone').focus();return}
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)){alert('البريد الإلكتروني لحساب المالك غير صحيح.');return}
  const btn=$('createPlatformBusiness');btn.disabled=true;btn.textContent='جارٍ الإنشاء...';
- try{const {data,error}=await supabaseClient.rpc('wafy_platform_create_business',{p_name:name,p_category:category||null,p_phone:phone||null,p_email:email||null,p_address:address||null,p_owner_email:ownerEmail});if(error)throw error;const result=Array.isArray(data)?data[0]:data;if(!result?.success)throw new Error('لم يؤكد الخادم إنشاء النشاط.');['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');$('platformCreateStatus').textContent='تم إنشاء النشاط وربط حساب صاحبه.';await loadPlatformData();alert('تم إنشاء النشاط بنجاح.');}
+ try{const {data,error}=await supabaseClient.rpc('wafy_platform_create_business',{p_name:name,p_category:category||null,p_phone:phone||null,p_email:email||null,p_address:address||null,p_owner_email:ownerEmail});if(error)throw error;const result=Array.isArray(data)?data[0]:data;if(!result?.success)throw new Error('لم يؤكد الخادم إنشاء النشاط.');await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},result.business_id||result.id||null);['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');$('platformCreateStatus').textContent='تم إنشاء النشاط وربط حساب صاحبه.';await loadPlatformData();alert('تم إنشاء النشاط بنجاح.');}
  catch(e){$('platformCreateStatus').textContent='تعذر الإنشاء: '+(e.message||e);alert('تعذر إنشاء النشاط: '+(e.message||e));}
  finally{btn.disabled=false;btn.textContent='إنشاء النشاط وربط صاحبه';}
 }
