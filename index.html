@@ -357,7 +357,9 @@ async function reviewPlatformPayment(id,decision,button){
  try{
   const {error}=await supabaseClient.rpc('wafy_review_payment_request',{p_request_id:id,p_decision:decision,p_notes:null});
   if(error)throw error;
-  await logPlatformAction(approved?'payment_request.approved':'payment_request.rejected',{decision:approved?'approved':'rejected'},null);alert(approved?'تم اعتماد الدفع وتحديث الاشتراك.':'تم رفض طلب الدفع.');
+  const requestInfo=await supabaseClient.from('payment_requests').select('business_id').eq('id',id).maybeSingle();
+  await logPlatformAction(approved?'payment_request.approved':'payment_request.rejected',{decision:approved?'approved':'rejected'},requestInfo.error?null:requestInfo.data?.business_id||null);
+  alert(approved?'تم اعتماد الدفع وتحديث الاشتراك.':'تم رفض طلب الدفع.');
   await loadPlatformPaymentRequests();await loadPlatformData();
  }catch(e){alert('تعذر تنفيذ المراجعة: '+(e.message||e)+'\nتأكد من تنفيذ دالة SQL الخاصة بمراجعة الدفع.');button.disabled=false;}
 }
