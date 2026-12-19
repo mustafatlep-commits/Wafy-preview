@@ -803,12 +803,12 @@ async function saveEditCustomer(){
  const c=state.customers.find(x=>x.id===$('editCustomerId').value),btn=$('saveEditCustomer');
  if(!c)return;
  const name=$('editName').value.trim(),phone=$('editPhone').value.trim(),email=$('editEmail').value.trim().toLowerCase();
- if(!name||!phone||!email||!/^[+0-9\s-]{8,18}$/.test(phone)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('راجع الاسم ورقم الهاتف والبريد الإلكتروني.');return}
- if(state.customers.some(x=>x.id!==c.id&&(x.phone===phone||x.email===email))){alert('رقم الهاتف أو البريد الإلكتروني مستخدم لعميل آخر.');return}
+ if(!name||!phone||!/^[+0-9\s-]{8,18}$/.test(phone)||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){alert('راجع الاسم ورقم الهاتف والبريد الإلكتروني.');return}
+ if(state.customers.some(x=>x.id!==c.id&&(x.phone===phone||(email&&x.email===email)))){alert('رقم الهاتف أو البريد الإلكتروني مستخدم لعميل آخر.');return}
  if(!supabaseClient||!cloudBusinessId||!c.cloudId){alert('تعذر التحقق من اتصال السحابة وربط العميل. لم يتم حفظ أي تعديل.');return}
  btn.disabled=true;btn.textContent='جارٍ الحفظ...';
  try{
-  const {data,error}=await supabaseClient.from('customers').update({full_name:name,phone,email}).eq('id',c.cloudId).eq('business_id',cloudBusinessId).select('id').single();
+  const {data,error}=await supabaseClient.from('customers').update({full_name:name,phone,email:email||null}).eq('id',c.cloudId).eq('business_id',cloudBusinessId).select('id').single();
   if(error)throw error;
   if(!data?.id)throw new Error('لم يؤكد الخادم تحديث بيانات العميل.');
   c.name=name;c.phone=phone;c.email=email;
