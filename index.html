@@ -312,16 +312,28 @@ async function syncCloudStateNow(recordPointChanges=true){
 async function loadOwnerPaymentPanel(){
  const panel=$('ownerPaymentPanel');
  if(!panel||currentRole!=='business_owner'||!supabaseClient||!cloudBusinessId)return;
- panel.style.display='block';
+ // Keep the renewal panel out of the dashboard while the latest subscription is active.
+ panel.style.display='none';
  const msg=$('ownerPaymentMessage'),input=$('ownerPaymentReference'),btn=$('submitPaymentRequest');
  try{
+  const {data:subscriptions,error:subscriptionError}=await supabaseClient.from('subscriptions').select('status,ends_at,created_at').eq('business_id',cloudBusinessId).order('created_at',{ascending:false}).limit(1);
+  if(subscriptionError)throw subscriptionError;
+  const subscription=(subscriptions||[])[0];
+  const subscriptionIsActive=subscription?.status==='active'&&(!subscription.ends_at||new Date(subscription.ends_at).getTime()>Date.now());
+  if(subscriptionIsActive)return;
+  panel.style.display='block';
   const {data,error}=await supabaseClient.from('payment_requests').select('amount,transaction_reference,status,submitted_at,reviewed_at').eq('business_id',cloudBusinessId).order('submitted_at',{ascending:false}).limit(5);
   if(error)throw error;
   const requests=data||[];
   msg.textContent=requests.length?'آخر طلب: '+({pending:'قيد المراجعة',approved:'تم تأكيد الدفع',rejected:'تم رفض الطلب'}[requests[0].status]||requests[0].status)+' — رقم العملية '+requests[0].transaction_reference+' — '+Number(requests[0].amount).toLocaleString('ar-EG')+' جنيه.':'لم ترسل طلب دفع بعد.';
   if(requests[0]?.status==='pending')btn.disabled=true;
   else btn.disabled=false;
- }catch(e){msg.textContent='تعذر تحميل حالة الدفع: '+(e.message||e);btn.disabled=false;}
+ }catch(e){
+  // If subscription status cannot be verified, keep renewal information available.
+  panel.style.display='block';
+  msg.textContent='تعذر تحميل حالة الاشتراك أو الدفع: '+(e.message||e);
+  btn.disabled=false;
+ }
 }
 async function submitOwnerPaymentRequest(){
  if(currentRole!=='business_owner'||!supabaseClient||!cloudBusinessId)return;
