@@ -803,7 +803,7 @@ async function saveEditCustomer(){
  const c=state.customers.find(x=>x.id===$('editCustomerId').value),btn=$('saveEditCustomer');
  if(!c)return;
  const name=$('editName').value.trim(),phone=$('editPhone').value.trim(),email=$('editEmail').value.trim().toLowerCase();
- if(!name||!phone||!/^[+0-9\\s-]{8,18}$/.test(phone)||(email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))){alert('راجع الاسم ورقم الهاتف والبريد الإلكتروني.');return}
+ if(!name||!phone||!/^[+0-9\s-]{8,18}$/.test(phone)||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){alert('راجع الاسم ورقم الهاتف والبريد الإلكتروني.');return}
  if(state.customers.some(x=>x.id!==c.id&&(x.phone===phone||(email&&x.email===email)))){alert('رقم الهاتف أو البريد الإلكتروني مستخدم لعميل آخر.');return}
  if(!supabaseClient||!cloudBusinessId||!c.cloudId){alert('تعذر التحقق من اتصال السحابة وربط العميل. لم يتم حفظ أي تعديل.');return}
  btn.disabled=true;btn.textContent='جارٍ الحفظ...';
