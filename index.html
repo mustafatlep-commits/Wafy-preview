@@ -434,15 +434,15 @@ function exportPlatformData(){
  const members=platformExportSnapshot.members||[];
  const subscriptions=platformExportSnapshot.subscriptions||[];
  const payments=platformExportSnapshot.payments||[];
- businesses.forEach(x=>rows.push(['الأنشطة',x.name||'',x.owner_name||'',x.email||'',x.category||'',statusLabels[x.status]||x.status||'','','','','','',date(x.created_at)]));
+ businesses.forEach(x=>rows.push(['الأنشطة',x.name||'',x.owner_name||'',x.email||'',x.category||'',statusLabels[x.status]||x.status||'','','','','',date(x.created_at)]));
  members.forEach(x=>{const b=x.business||{};rows.push(['المشاركون',b.name||'',b.owner_name||'',b.email||'',b.category||'',x.is_active?'نشط':'موقوف',x.role||'','','','','',date(x.created_at)]);});
  subscriptions.forEach(x=>{const b=x.business||{};rows.push(['الاشتراكات',b.name||'',b.owner_name||'',b.email||'',b.category||'',statusLabels[x.status]||x.status||'','','','','',date(x.starts_at),date(x.ends_at),date(x.created_at)]);});
  payments.forEach(x=>rows.push(['طلبات الدفع',x.businessName||'', '', '', '',statusLabels[x.status]||x.status||'','',x.amount??'',x.transaction_reference||'','','',date(x.submitted_at)]));
- const csv='\\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');
+ const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
  const url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='WAFY-platform-data-'+new Date().toISOString().slice(0,10)+'.csv';
- document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  const status=document.getElementById('platformExportStatus');
  if(status)status.textContent='تم تجهيز ملف Excel المتوافق بصيغة CSV · '+(rows.length-1)+' سجل · يشمل البيانات المحمّلة فقط.';
 }
