@@ -441,7 +441,11 @@ async function loadPlatformAuditLog(){
   head.innerHTML='<tr><th>العملية</th><th>النشاط</th><th>التفاصيل</th><th>المسؤول</th><th>التاريخ والوقت</th></tr>';
   if(!entries.length){rows.innerHTML='<tr><td colspan="5" class="empty">لا توجد عمليات مسجلة حتى الآن. ستظهر هنا العمليات الجديدة بعد تفعيل التسجيل.</td></tr>';status.textContent='تم فحص سجل العمليات؛ لا توجد سجلات بعد.';return;}
   rows.innerHTML=entries.map(x=>{
-   const details=x.details&&typeof x.details==='object'?Object.entries(x.details).map(([k,v])=>k+': '+(v===null?'—':typeof v==='object'?JSON.stringify(v):String(v))).join(' · '):String(x.details||'—');
+   const fieldNames={name:'اسم النشاط',category:'نوع النشاط',phone:'رقم الهاتف',email:'البريد الإلكتروني',address:'العنوان',owner_name:'اسم المالك',status:'الحالة',is_active:'حالة المشاركة',decision:'قرار الدفع'};
+   const details=x.details&&typeof x.details==='object'?Object.entries(x.details).filter(([k])=>k!=='record_id'&&k!=='updated_fields').map(([k,v])=>{
+    if(k==='changes'&&v&&typeof v==='object')return Object.entries(v).map(([field,change])=>field+': من «'+(change?.قبل??'—')+'» إلى «'+(change?.بعد??'—')+'»').join('، ');
+    const label=fieldNames[k]||k;return label+': '+(v===null?'—':typeof v==='object'?JSON.stringify(v):String(v));
+   }).join(' · '):String(x.details||'—');
    return '<tr><td><b>'+safe(auditActionLabels[x.action]||x.action||'عملية إدارية')+'</b></td><td>'+safe(names.get(x.business_id)|| (x.business_id?'نشاط غير معروف':'إدارة المنصة'))+'</td><td>'+safe(details||'—')+'</td><td>مسؤول المنصة</td><td>'+safe(formatDateTime(x.created_at))+'</td></tr>';
   }).join('');
   status.textContent='عرض آخر '+entries.length+' عملية مسجلة.';
@@ -472,7 +476,21 @@ async function savePlatformBusinessDetails(){
  if(!id||!name){alert('اسم النشاط مطلوب.');return}
  const phone=$('platformDetailPhone').value.trim(),email=$('platformDetailEmail').value.trim(),ownerName=$('platformDetailOwnerName').value.trim();if(phone&&!/^\d{11}$/.test(phone)){alert('رقم الهاتف غير صالح. يجب إدخال 11 رقمًا بالضبط.');$('platformDetailPhone').focus();return}if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('البريد الإلكتروني غير صالح.');$('platformDetailEmail').focus();return}const values={name,category:$('platformDetailCategory').value.trim()||null,phone:phone||null,email:email||null,address:$('platformDetailAddress').value.trim()||null,owner_name:ownerName||null};
  const btn=$('savePlatformBusinessDetails');btn.disabled=true;btn.textContent='جارٍ الحفظ...';
- try{const {error}=await supabaseClient.from('businesses').update(values).eq('id',id);if(error)throw error;await logPlatformAction('business.updated',{business_name:name,updated_fields:['name','category','phone','email','address','owner_name']},id);$('platformDetailStatus').textContent='تم حفظ بيانات النشاط.';await loadPlatformData();alert('تم تحديث بيانات النشاط بنجاح.');}
+ try{
+  const beforeResult=await supabaseClient.from('businesses').select('name,category,phone,email,address,owner_name').eq('id',id).maybeSingle();
+  if(beforeResult.error)throw beforeResult.error;
+  const before=beforeResult.data||{};
+  const fieldLabels={name:'اسم النشاط',category:'نوع النشاط',phone:'رقم الهاتف',email:'البريد الإلكتروني',address:'العنوان',owner_name:'اسم المالك'};
+  const changes={};
+  Object.keys(fieldLabels).forEach(key=>{
+   const oldValue=before[key]??null,newValue=values[key]??null;
+   if(String(oldValue??'')!==String(newValue??''))changes[fieldLabels[key]]={قبل:oldValue||'—',بعد:newValue||'—'};
+  });
+  const {error}=await supabaseClient.from('businesses').update(values).eq('id',id);if(error)throw error;
+  if(Object.keys(changes).length)await logPlatformAction('business.updated',{business_name:name,changes},id);
+  $('platformDetailStatus').textContent=Object.keys(changes).length?'تم حفظ التعديلات وتسجيل الحقول التي تغيرت.':'لم يتم تغيير أي بيانات.';
+  await loadPlatformData();alert(Object.keys(changes).length?'تم تحديث بيانات النشاط بنجاح.':'لم يتم تغيير أي بيانات.');
+ }
  catch(e){$('platformDetailStatus').textContent='تعذر حفظ التعديلات: '+(e.message||e);alert('تعذر حفظ التعديلات: '+(e.message||e));}
  finally{btn.disabled=false;btn.textContent='حفظ التعديلات';}
 }
