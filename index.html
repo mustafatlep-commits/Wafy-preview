@@ -386,10 +386,19 @@ async function reviewPlatformPayment(id,decision,button){
  if(!confirm(approved?'هل تحققت من وصول 299 جنيهًا إلى المحفظة وتريد اعتماد الدفع وتفعيل الاشتراك 30 يومًا؟':'هل تريد رفض طلب الدفع؟'))return;
  button.disabled=true;
  try{
+  const requestBefore=await supabaseClient.from('payment_requests').select('id,business_id,amount,wallet_number,transaction_reference,status,submitted_at').eq('id',id).maybeSingle();
+  if(requestBefore.error)throw requestBefore.error;
+  if(!requestBefore.data)throw new Error('طلب الدفع غير موجود.');
+  const req=requestBefore.data;
+  const businessResult=await supabaseClient.from('businesses').select('name').eq('id',req.business_id).maybeSingle();
   const {error}=await supabaseClient.rpc('wafy_review_payment_request',{p_request_id:id,p_decision:decision,p_notes:null});
   if(error)throw error;
-  const requestInfo=await supabaseClient.from('payment_requests').select('business_id').eq('id',id).maybeSingle();
-  await logPlatformAction(approved?'payment_request.approved':'payment_request.rejected',{decision:approved?'approved':'rejected'},requestInfo.error?null:requestInfo.data?.business_id||null);
+  await logPlatformAction(approved?'payment_request.approved':'payment_request.rejected',{
+   decision:approved?'approved':'rejected',business_name:businessResult.data?.name||null,
+   request_id:req.id,amount:req.amount,wallet_number:req.wallet_number,
+   transaction_reference:req.transaction_reference,submitted_at:req.submitted_at,
+   previous_status:req.status
+  },req.business_id);
   alert(approved?'تم اعتماد الدفع وتحديث الاشتراك.':'تم رفض طلب الدفع.');
   await loadPlatformPaymentRequests();await loadPlatformData();
  }catch(e){alert('تعذر تنفيذ المراجعة: '+(e.message||e)+'\nتأكد من تنفيذ دالة SQL الخاصة بمراجعة الدفع.');button.disabled=false;}
@@ -578,7 +587,7 @@ async function logPlatformAction(action,details={},businessId=null){
  }catch(e){console.warn('تعذر تسجيل العملية الإدارية:',action,e.message||e);}
 }
 const auditActionLabels={
- 'business.created':'إنشاء نشاط تجاري','business.updated':'تعديل بيانات نشاط',
+ 'business.created':'إنشاء نشاط تجاري','business.updated':'تعديل بيانات نشاط','business.deleted':'حذف نشاط تجاري',
  'business.status_changed':'تغيير حالة نشاط','member.status_changed':'تغيير حالة مشارك',
  'subscription.status_changed':'تغيير حالة اشتراك','payment_request.approved':'اعتماد طلب دفع',
  'payment_request.rejected':'رفض طلب دفع'
@@ -599,7 +608,7 @@ function openPlatformAuditDetails(id){
   html=entries.length?'<div class="settingsgrid">'+entries.map(([key,value])=>'<div class="note"><b>'+safe(fieldNames[key]||key)+'</b><div style="margin-top:5px;overflow-wrap:anywhere">'+safe(value===null?'—':typeof value==='object'?JSON.stringify(value):statusNames[String(value)]||String(value))+'</div></div>').join('')+'</div>':'لا توجد تفاصيل إضافية مسجلة لهذه العملية.';
  }
  $('auditDetailAction').textContent=auditActionLabels[x.action]||x.action||'عملية إدارية';
- $('auditDetailBusiness').textContent=platformAuditBusinessNames.get(x.business_id)||(x.business_id?'نشاط غير معروف':'إدارة المنصة');
+ $('auditDetailBusiness').textContent=details.business_name||platformAuditBusinessNames.get(x.business_id)||(x.business_id?'نشاط غير معروف':'إدارة المنصة');
  $('auditDetailActor').textContent=x.user_id==='959e0795-30c8-401e-b9b0-31f74765b03e'?'مسؤول المنصة (Super Admin)':'مسؤول المنصة';
  $('auditDetailActorId').textContent=x.user_id?'معرّف حساب منفذ العملية: '+x.user_id:'لم يُسجل معرّف المسؤول في هذا السجل.';
  $('auditDetailDate').textContent=formatDateTime(x.created_at);
@@ -625,7 +634,7 @@ function renderPlatformAuditRows(){
   const details=x.details&&typeof x.details==='object'?x.details:{};
   const changes=details.changes&&typeof details.changes==='object'?Object.entries(details.changes).map(([field,value])=>(field)+': '+(value?.قبل??'—')+' ← '+(value?.بعد??'—')).join(' · '):Object.entries(details).filter(([key])=>!['record_id','updated_fields'].includes(key)).map(([key,value])=>key+': '+(value===null?'—':typeof value==='object'?JSON.stringify(value):String(value))).join(' · ');
   const actor=x.user_id==='959e0795-30c8-401e-b9b0-31f74765b03e'?'مسؤول المنصة':'مسؤول المنصة';
-  return '<tr><td><b>'+safe(auditActionLabels[x.action]||x.action||'عملية إدارية')+'</b></td><td>'+safe(platformAuditBusinessNames.get(x.business_id)||(x.business_id?'نشاط غير معروف':'إدارة المنصة'))+'</td><td>'+safe(changes||'—')+'</td><td>'+safe(actor)+'</td><td>'+safe(formatDateTime(x.created_at))+'</td><td><button class="secondary" type="button" data-audit-details="'+safe(x.id)+'">عرض التفاصيل</button></td></tr>';
+  return '<tr><td><b>'+safe(auditActionLabels[x.action]||x.action||'عملية إدارية')+'</b></td><td>'+safe(details.business_name||platformAuditBusinessNames.get(x.business_id)||(x.business_id?'نشاط غير معروف':'إدارة المنصة'))+'</td><td>'+safe(changes||'—')+'</td><td>'+safe(actor)+'</td><td>'+safe(formatDateTime(x.created_at))+'</td><td><button class="secondary" type="button" data-audit-details="'+safe(x.id)+'">عرض التفاصيل</button></td></tr>';
  }).join('');
  status.textContent='عرض '+entries.length+' من '+platformAuditEntries.length+' عملية محمّلة (آخر 50 عملية).';
 }
@@ -691,19 +700,27 @@ async function savePlatformBusinessDetails(){
  finally{btn.disabled=false;btn.textContent='حفظ التعديلات';}
 }
 async function updatePlatformRow(table,id,values,confirmText){
- if(currentRole!=='super_admin')return;
+ if(currentRole!=='super_admin'||!supabaseClient)return;
  if(!confirm(confirmText))return;
+ const identityColumn=table==='businesses'?'id':'id';
+ const beforeResult=await supabaseClient.from(table).select('*').eq(identityColumn,id).maybeSingle();
+ if(beforeResult.error){alert('تعذر قراءة البيانات قبل التغيير: '+beforeResult.error.message);return;}
+ const before=beforeResult.data;
+ if(!before){alert('السجل المطلوب غير موجود.');return;}
+ let businessId=table==='businesses'?id:before.business_id||null;
+ let businessName=table==='businesses'?before.name:null;
+ if(businessId&&!businessName){
+  const businessResult=await supabaseClient.from('businesses').select('name').eq('id',businessId).maybeSingle();
+  if(!businessResult.error)businessName=businessResult.data?.name||null;
+ }
  const {error}=await supabaseClient.from(table).update(values).eq('id',id);
  if(error){alert('تعذر تنفيذ التغيير: '+error.message);return;}
  const action=table==='businesses'?'business.status_changed':table==='business_members'?'member.status_changed':'subscription.status_changed';
- const detail={record_id:id,...values};
- let businessId=table==='businesses'?id:null;
- if(table==='business_members'||table==='subscriptions'){
-  const lookup=await supabaseClient.from(table).select('business_id').eq('id',id).maybeSingle();
-  if(!lookup.error)businessId=lookup.data?.business_id||null;
- }
+ const detail={record_id:id,business_name:businessName,...values};
+ if(table==='business_members')Object.assign(detail,{member_user_id:before.user_id,member_role:before.role,previous_is_active:before.is_active});
+ if(table==='subscriptions')Object.assign(detail,{previous_status:before.status,starts_at:before.starts_at,ends_at:before.ends_at});
  await logPlatformAction(action,detail,businessId);
- await loadPlatformData();alert('تم حفظ التغيير.');
+ await loadPlatformData();alert('تم حفظ التغيير وتسجيله في سجل العمليات.');
 }
 async function createPlatformBusiness(){
  if(currentRole!=='super_admin')return;
