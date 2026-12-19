@@ -738,7 +738,7 @@ async function addCustomer(){
  const name=$('newName').value.trim(),phone=$('newPhone').value.trim(),email=$('newEmail').value.trim().toLowerCase(),btn=$('saveCustomer');
  if(!name||!phone||!email){alert('أدخل اسم العميل ورقم الهاتف والبريد الإلكتروني. البريد مطلوب لتجربة دخول العميل.');return}
  if(!/^[+0-9\s-]{8,18}$/.test(phone)){alert('رقم الهاتف غير صحيح.');return}
- if(!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)){alert('البريد الإلكتروني غير صحيح.');return}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('البريد الإلكتروني غير صحيح.');return}
  if(state.customers.some(c=>c.phone===phone||c.email===email)){alert('رقم الهاتف أو البريد الإلكتروني مسجل بالفعل.');return}
  if(!supabaseClient||!cloudBusinessId){alert('اتصال السحابة غير جاهز. لم يتم إنشاء العميل.');return}
  btn.disabled=true;btn.textContent='جارٍ الحفظ في السحابة...';
@@ -803,7 +803,7 @@ async function saveEditCustomer(){
  const c=state.customers.find(x=>x.id===$('editCustomerId').value),btn=$('saveEditCustomer');
  if(!c)return;
  const name=$('editName').value.trim(),phone=$('editPhone').value.trim(),email=$('editEmail').value.trim().toLowerCase();
- if(!name||!phone||!email||!/^[+0-9\s-]{8,18}$/.test(phone)||!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)){alert('راجع الاسم ورقم الهاتف والبريد الإلكتروني.');return}
+ if(!name||!phone||!email||!/^[+0-9\s-]{8,18}$/.test(phone)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert('راجع الاسم ورقم الهاتف والبريد الإلكتروني.');return}
  if(state.customers.some(x=>x.id!==c.id&&(x.phone===phone||x.email===email))){alert('رقم الهاتف أو البريد الإلكتروني مستخدم لعميل آخر.');return}
  if(!supabaseClient||!cloudBusinessId||!c.cloudId){alert('تعذر التحقق من اتصال السحابة وربط العميل. لم يتم حفظ أي تعديل.');return}
  btn.disabled=true;btn.textContent='جارٍ الحفظ...';
