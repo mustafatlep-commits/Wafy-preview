@@ -51,12 +51,13 @@ Deno.serve(async (req: Request) => {
     const name = typeof payload?.name === "string" ? payload.name.trim() : "";
     const category = typeof payload?.category === "string" ? payload.category.trim() : "";
     const phone = typeof payload?.phone === "string" ? payload.phone.trim() : "";
-    const email = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
+    const businessEmail = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
+    const ownerEmail = typeof payload?.owner_email === "string" ? payload.owner_email.trim().toLowerCase() : "";
     const address = typeof payload?.address === "string" ? payload.address.trim() : "";
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!name || name.length > 120 || category.length > 80 || address.length > 300 ||
-      (phone && !/^\d{11}$/.test(phone)) || !emailPattern.test(email) || email.length > 320) {
+      (phone && !/^\d{11}$/.test(phone)) || (businessEmail && (!emailPattern.test(businessEmail) || businessEmail.length > 320)) || !emailPattern.test(ownerEmail) || ownerEmail.length > 320) {
       return json(400, { error: "راجع اسم النشاط وبياناته والبريد الإلكتروني ورقم الهاتف." }, origin);
     }
 
@@ -67,7 +68,7 @@ Deno.serve(async (req: Request) => {
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
       if (error) return json(500, { error: "تعذر التحقق من حساب البريد الإلكتروني." }, origin);
-      const found = data.users.find((user) => (user.email ?? "").toLowerCase() === email);
+      const found = data.users.find((user) => (user.email ?? "").toLowerCase() === ownerEmail);
       if (found) {
         targetUser = {
           id: found.id,
@@ -106,7 +107,7 @@ Deno.serve(async (req: Request) => {
         p_name: name,
         p_category: category || null,
         p_phone: phone || null,
-        p_email: email || null,
+        p_email: businessEmail || null,
         p_address: address || null,
         p_owner_user_id: targetUser.id,
       },
@@ -121,7 +122,7 @@ Deno.serve(async (req: Request) => {
     if (needsInvitation) {
       const redirectTo = new URL(APP_URL);
       redirectTo.searchParams.set("wafy_flow", "business_owner_invite");
-      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
         redirectTo: redirectTo.toString(),
       });
       if (inviteError) {
