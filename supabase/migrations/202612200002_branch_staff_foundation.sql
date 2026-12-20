@@ -28,6 +28,59 @@ CREATE INDEX branch_members_user_active_idx
 CREATE INDEX branch_members_branch_active_idx
   ON public.branch_members (branch_id, is_active);
 
+-- A user must never hold business-wide and branch-only access to the same
+-- business. Enforce this in both directions, including writes outside the RPC.
+CREATE OR REPLACE FUNCTION public.wafy_prevent_dual_business_branch_membership()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $function$
+BEGIN
+  IF NEW.business_id IS NULL OR NEW.user_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  -- Serialize cross-table membership changes for this business/user pair.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtext(NEW.business_id::text),
+    pg_catalog.hashtext(NEW.user_id::text)
+  );
+
+  IF TG_TABLE_NAME = 'branch_members' THEN
+    IF EXISTS (
+      SELECT 1 FROM public.business_members bm
+      WHERE bm.business_id = NEW.business_id
+        AND bm.user_id = NEW.user_id
+    ) THEN
+      RAISE EXCEPTION 'لا يمكن الجمع بين صلاحية النشاط العامة وصلاحية موظف الفرع لنفس النشاط';
+    END IF;
+  ELSE
+    IF EXISTS (
+      SELECT 1 FROM public.branch_members bm
+      WHERE bm.business_id = NEW.business_id
+        AND bm.user_id = NEW.user_id
+    ) THEN
+      RAISE EXCEPTION 'هذا المستخدم لديه صلاحية فرع في النشاط؛ لا يمكن منحه عضوية عامة';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_prevent_dual_business_branch_membership() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS wafy_prevent_dual_membership_branch ON public.branch_members;
+CREATE TRIGGER wafy_prevent_dual_membership_branch
+BEFORE INSERT OR UPDATE OF business_id, user_id ON public.branch_members
+FOR EACH ROW
+EXECUTE FUNCTION public.wafy_prevent_dual_business_branch_membership();
+
+DROP TRIGGER IF EXISTS wafy_prevent_dual_membership_business ON public.business_members;
+CREATE TRIGGER wafy_prevent_dual_membership_business
+BEFORE INSERT OR UPDATE OF business_id, user_id ON public.business_members
+FOR EACH ROW
+EXECUTE FUNCTION public.wafy_prevent_dual_business_branch_membership();
+
 ALTER TABLE public.branch_members ENABLE ROW LEVEL SECURITY;
 REVOKE ALL PRIVILEGES ON TABLE public.branch_members FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.branch_members TO authenticated;
