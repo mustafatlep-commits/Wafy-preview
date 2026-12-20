@@ -155,7 +155,7 @@
      <label>اختيار العميل<select id="branchCustomerSelector" style="width:100%;padding:12px;border:1px solid #d5e2ed;border-radius:10px;background:#fff"></select></label>
      <div id="branchCustomerBalance" class="auth-cloud-status" role="status" aria-live="polite"></div>
      <form id="branchPointsForm">
-      <label>قيمة المشتريات بالجنيه<input id="branchPurchaseAmount" type="number" min="1" step="0.01" required></label>
+      <label>عدد النقاط المراد إضافتها<input id="branchPurchaseAmount" type="number" min="1" step="1" required></label>
       <button class="primary" id="branchPointsSubmit" type="submit" style="width:100%">احتساب وإضافة النقاط</button>
      </form>
      <div id="branchPointsMessage" class="auth-cloud-status" role="status" aria-live="polite"></div>
@@ -444,20 +444,18 @@ document.getElementById('branchCustomerForm').addEventListener('submit',async e=
 document.getElementById('branchPointsForm').addEventListener('submit',async e=>{
  e.preventDefault();const b=document.getElementById('branchPointsSubmit'),msg=document.getElementById('branchPointsMessage');
  const customer=branchWorkspaceCustomers.find(c=>c.id===document.getElementById('branchCustomerSelector').value);
- const amount=Number(document.getElementById('branchPurchaseAmount').value);
+ const points=Number(document.getElementById('branchPurchaseAmount').value);
  if(!customer?.account||!activeBranchContext){msg.textContent='اختر عميلًا صالحًا أولاً.';return;}
- if(!Number.isFinite(amount)||amount<=0){msg.textContent='أدخل قيمة مشتريات أكبر من صفر.';return;}
- const parts=calculatePurchasePoints(amount);
- if(!parts.points||parts.points<=0){msg.textContent='قيمة المشتريات لا تحقق قاعدة نقاط محفوظة.';return;}
+ if(!Number.isSafeInteger(points)||points<=0){msg.textContent='أدخل عدد نقاط صحيحًا أكبر من صفر.';return;}
  b.disabled=true;b.textContent='جارٍ إضافة النقاط...';
  try{
-  const description='نقاط مشتريات بقيمة '+amount.toLocaleString('en-US')+' جنيه';
+  const description='إضافة نقاط بواسطة موظف الفرع';
   const {data,error}=await supabaseClient.rpc('wafy_adjust_points_for_branch',{
    p_business_id:activeBranchContext.business_id,p_branch_id:activeBranchContext.id,
-   p_loyalty_account_id:customer.account.id,p_points:parts.points,p_description:description
+   p_loyalty_account_id:customer.account.id,p_points:points,p_description:description
   });
   if(error)throw error;if(!data?.success)throw new Error('لم يؤكد الخادم إضافة النقاط.');
-  msg.textContent='تمت إضافة '+parts.points+' نقطة. الرصيد الجديد: '+data.new_balance+'.';
+  msg.textContent='تمت إضافة '+points+' نقطة. الرصيد الجديد: '+data.new_balance+'.';
   document.getElementById('branchPurchaseAmount').value='';
   await loadBranchWorkspaceData(activeBranchContext);
  }catch(err){msg.textContent='تعذر إضافة النقاط: '+(err?.message||String(err));}
