@@ -123,19 +123,10 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Branch managers can invite staff only" }, origin);
     }
 
-    // A business-wide membership already grants access beyond one branch.
-    // Never convert or duplicate such an account as a branch-only employee.
-    const { data: existingBusinessMember, error: targetMembershipError } = await adminClient
-      .from("business_members")
-      .select("id")
-      .eq("business_id", branch.business_id)
-      .eq("is_active", true);
-
-    if (targetMembershipError) {
-      return json(500, { error: "Could not verify the target account" }, origin);
-    }
-
+    // The database RPC rejects targets who already have an active
+    // business-wide membership, so branch-only access cannot widen.
     let targetUser: { id: string; email?: string } | null = null;
+    let userListComplete = false;
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await adminClient.auth.admin.listUsers({
         page,
@@ -149,7 +140,13 @@ Deno.serve(async (req: Request) => {
         targetUser = { id: match.id, email: match.email ?? undefined };
         break;
       }
-      if (data.users.length < 1000) break;
+      if (data.users.length < 1000) {
+        userListComplete = true;
+        break;
+      }
+    }
+    if (!targetUser && !userListComplete) {
+      return json(503, { error: "Could not safely complete the account lookup; try again later" }, origin);
     }
 
     let invitationSent = false;
