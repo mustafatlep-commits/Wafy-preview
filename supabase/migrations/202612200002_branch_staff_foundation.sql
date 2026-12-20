@@ -115,7 +115,7 @@ AS $function$
     COALESCE(public.is_platform_admin(), false)
     OR public.has_business_role(
       p_business_id,
-      ARRAY['owner','admin','manager','staff']::text[]
+      ARRAY['owner','admin']::text[]
     )
     OR public.wafy_is_assigned_branch(p_business_id, p_branch_id);
 $function$;
@@ -399,17 +399,6 @@ BEGIN
   SET points_balance = v_new_balance
   WHERE id = p_loyalty_account_id AND business_id = p_business_id;
 
-  IF p_points < 0 THEN
-    INSERT INTO public.point_transactions (
-      business_id, branch_id, loyalty_account_id, points,
-      transaction_type, description, created_by
-    )
-    VALUES (
-      p_business_id, p_branch_id, p_loyalty_account_id, abs(p_points),
-      'adjustment', COALESCE(p_description, 'خصم نقاط بواسطة إدارة النشاط'), auth.uid()
-    );
-  END IF;
-
   RETURN jsonb_build_object('success', true, 'new_balance', v_new_balance);
 END;
 $function$;
@@ -649,7 +638,7 @@ FOR SELECT TO authenticated
 USING (
   public.has_business_role(
     business_id,
-    ARRAY['owner','admin','manager','staff']::text[]
+    ARRAY['owner','admin']::text[]
   )
   OR public.wafy_is_assigned_branch(business_id, id)
 );
