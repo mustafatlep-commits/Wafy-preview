@@ -153,6 +153,7 @@ Deno.serve(async (req: Request) => {
       return json(503, { error: "Could not safely complete the account lookup; try again later" }, origin);
     }
 
+    const accountExistedBeforeRequest = Boolean(targetUser);
     let invitationNeeded = !targetUser || !targetUser.email_confirmed_at;
     if (!targetUser) {
       const { data: created, error: createError } = await adminClient.auth.admin.createUser({
@@ -264,7 +265,7 @@ Deno.serve(async (req: Request) => {
     return json(200, {
       success: true,
       invitation_sent: invitationNeeded,
-      existing_account: Boolean(targetUser),
+      existing_account: accountExistedBeforeRequest,
       membership: rpcData,
     }, origin);
   } catch (_error) {
