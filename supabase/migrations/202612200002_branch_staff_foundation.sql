@@ -339,6 +339,9 @@ BEGIN
 END;
 $function$;
 
+-- This function is invoked only by the table trigger, never directly by clients.
+REVOKE ALL ON FUNCTION public.wafy_log_points_increase() FROM PUBLIC, anon, authenticated;
+
 -- 4) Branch-aware points RPC. The legacy RPC remains business-member-only;
 -- branch-only users cannot use it because they are not business_members.
 CREATE OR REPLACE FUNCTION public.wafy_adjust_points_for_branch(
