@@ -33,6 +33,7 @@ CREATE INDEX branch_members_branch_active_idx
 CREATE OR REPLACE FUNCTION public.wafy_prevent_dual_business_branch_membership()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $function$
 BEGIN
