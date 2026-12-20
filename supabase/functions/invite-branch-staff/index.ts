@@ -1,0 +1,194 @@
+// WAFY branch staff invitation endpoint.
+// Deploy only together with the reviewed branch_members migration and invite-acceptance UI.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const ALLOWED_ORIGINS = new Set([
+  "https://mustafatlep-commits.github.io",
+]);
+
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin)
+    ? origin
+    : "https://mustafatlep-commits.github.io",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+});
+
+const json = (status: number, body: Record<string, unknown>, origin: string | null) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
+  });
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+
+  if (origin && !ALLOWED_ORIGINS.has(origin)) {
+    return json(403, { error: "Origin not allowed" }, origin);
+  }
+
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders(origin) });
+  }
+
+  if (req.method !== "POST") {
+    return json(405, { error: "Method not allowed" }, origin);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const appUrl = Deno.env.get("WAFY_APP_URL") ??
+    "https://mustafatlep-commits.github.io/Wafy-preview/";
+
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return json(500, { error: "Server configuration is incomplete" }, origin);
+  }
+
+  const authorization = req.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) {
+    return json(401, { error: "Authentication required" }, origin);
+  }
+
+  const callerClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  try {
+    const { data: callerData, error: callerError } = await callerClient.auth.getUser();
+    const caller = callerData.user;
+    if (callerError || !caller) {
+      return json(401, { error: "Invalid or expired session" }, origin);
+    }
+
+    const payload = await req.json();
+    const branchId = typeof payload?.branch_id === "string" ? payload.branch_id : "";
+    const email = typeof payload?.email === "string"
+      ? payload.email.trim().toLowerCase()
+      : "";
+    const requestedRole = payload?.role;
+
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!uuidPattern.test(branchId) || !emailPattern.test(email) || email.length > 320) {
+      return json(400, { error: "Enter a valid branch and email address" }, origin);
+    }
+    if (requestedRole !== "manager" && requestedRole !== "staff") {
+      return json(400, { error: "Role must be manager or staff" }, origin);
+    }
+    if (email === (caller.email ?? "").toLowerCase()) {
+      return json(400, { error: "You cannot invite your own account as branch staff" }, origin);
+    }
+
+    const { data: branch, error: branchError } = await adminClient
+      .from("branches")
+      .select("id, business_id, is_active")
+      .eq("id", branchId)
+      .maybeSingle();
+
+    if (branchError || !branch || !branch.is_active) {
+      return json(404, { error: "Branch not found or inactive" }, origin);
+    }
+
+    const [platformResult, businessResult, branchMemberResult] = await Promise.all([
+      adminClient.from("platform_admins").select("user_id")
+        .eq("user_id", caller.id).maybeSingle(),
+      adminClient.from("business_members").select("role, is_active")
+        .eq("business_id", branch.business_id)
+        .eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
+      adminClient.from("branch_members").select("role, is_active")
+        .eq("branch_id", branchId)
+        .eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
+    ]);
+
+    if (platformResult.error || businessResult.error || branchMemberResult.error) {
+      return json(500, { error: "Could not verify your permissions" }, origin);
+    }
+
+    const isPlatformAdmin = Boolean(platformResult.data);
+    const businessRole = businessResult.data?.role;
+    const isBusinessAdmin = ["owner", "admin"].includes(businessRole ?? "");
+    const isBranchManager = branchMemberResult.data?.role === "manager";
+
+    if (!isPlatformAdmin && !isBusinessAdmin && !isBranchManager) {
+      return json(403, { error: "You cannot manage staff for this branch" }, origin);
+    }
+    if (isBranchManager && !isPlatformAdmin && !isBusinessAdmin && requestedRole !== "staff") {
+      return json(403, { error: "Branch managers can invite staff only" }, origin);
+    }
+
+    // A business-wide membership already grants access beyond one branch.
+    // Never convert or duplicate such an account as a branch-only employee.
+    const { data: existingBusinessMember, error: targetMembershipError } = await adminClient
+      .from("business_members")
+      .select("id")
+      .eq("business_id", branch.business_id)
+      .eq("is_active", true);
+
+    if (targetMembershipError) {
+      return json(500, { error: "Could not verify the target account" }, origin);
+    }
+
+    let targetUser: { id: string; email?: string } | null = null;
+    for (let page = 1; page <= 20; page++) {
+      const { data, error } = await adminClient.auth.admin.listUsers({
+        page,
+        perPage: 1000,
+      });
+      if (error) {
+        return json(500, { error: "Could not look up the invited account" }, origin);
+      }
+      const match = data.users.find((u) => (u.email ?? "").toLowerCase() === email);
+      if (match) {
+        targetUser = { id: match.id, email: match.email ?? undefined };
+        break;
+      }
+      if (data.users.length < 1000) break;
+    }
+
+    let invitationSent = false;
+    if (!targetUser) {
+      const { data: inviteData, error: inviteError } = await adminClient.auth.admin
+        .inviteUserByEmail(email, { redirectTo: appUrl });
+      if (inviteError || !inviteData.user) {
+        return json(400, { error: inviteError?.message ?? "Invitation could not be created" }, origin);
+      }
+      targetUser = { id: inviteData.user.id, email: inviteData.user.email ?? email };
+      invitationSent = true;
+    }
+
+    const { data: rpcData, error: rpcError } = await callerClient.rpc(
+      "wafy_manage_branch_member",
+      {
+        p_branch_id: branchId,
+        p_user_id: targetUser.id,
+        p_role: requestedRole,
+        p_is_active: true,
+      },
+    );
+
+    if (rpcError) {
+      return json(409, {
+        error: invitationSent
+          ? "Invitation email was sent, but branch assignment did not complete. Do not send another invitation; review the branch membership setup."
+          : "The account could not be assigned to this branch.",
+        invitation_sent: invitationSent,
+      }, origin);
+    }
+
+    return json(200, {
+      success: true,
+      invitation_sent: invitationSent,
+      existing_account: !invitationSent,
+      membership: rpcData,
+    }, origin);
+  } catch (_error) {
+    return json(400, { error: "Invalid request or invitation could not be processed" }, origin);
+  }
+});
