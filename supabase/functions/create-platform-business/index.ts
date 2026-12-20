@@ -55,6 +55,25 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "هذه العملية متاحة لصاحب المنصة فقط" }, origin);
     }
 
+
+    let createdPendingOwnerId: string | null = null;
+    const cleanupCreatedPendingOwner = async () => {
+      if (!createdPendingOwnerId) return;
+      const pendingId = createdPendingOwnerId;
+      const { error } = await adminClient.auth.admin.deleteUser(pendingId);
+      if (!error) createdPendingOwnerId = null;
+    };
+    const consumeInviteLimit = async (scope: string, subject: string, limit: number) => {
+      const { data, error } = await adminClient.rpc("wafy_consume_invitation_rate_limit", {
+        p_scope: scope,
+        p_subject: subject,
+        p_limit: limit,
+        p_window_seconds: 3600,
+      });
+      if (error) throw new Error("Invitation rate-limit service is unavailable");
+      return data === true;
+    };
+
     const payload = await req.json();
     const name = typeof payload?.name === "string" ? payload.name.trim() : "";
     const category = typeof payload?.category === "string" ? payload.category.trim() : "";
@@ -67,6 +86,16 @@ Deno.serve(async (req: Request) => {
     if (!name || name.length > 120 || category.length > 80 || address.length > 300 ||
       (phone && !/^\d{11}$/.test(phone)) || (businessEmail && (!emailPattern.test(businessEmail) || businessEmail.length > 320)) || !emailPattern.test(ownerEmail) || ownerEmail.length > 320) {
       return json(400, { error: "راجع اسم النشاط وبياناته والبريد الإلكتروني ورقم الهاتف." }, origin);
+    }
+
+
+    // Persistent server-side throttles: 3 business-owner invitations per
+    // platform admin/hour and 3 attempts for the same email/hour.
+    if (!await consumeInviteLimit("business_owner_inviter", callerData.user.id, 3)) {
+      return json(429, { error: "تم تجاوز حد دعوات أصحاب الأنشطة. حاول لاحقًا." }, origin);
+    }
+    if (!await consumeInviteLimit("business_owner_target", ownerEmail, 3)) {
+      return json(429, { error: "تم إرسال عدد كبير من الدعوات لهذا البريد. حاول لاحقًا." }, origin);
     }
 
     // Resolve the owner account. Fail closed if the Auth directory cannot be
@@ -103,6 +132,7 @@ Deno.serve(async (req: Request) => {
       if (error || !data.user) {
         return json(409, { error: "تعذر تجهيز حساب صاحب النشاط. لم يتم إرسال دعوة." }, origin);
       }
+      createdPendingOwnerId = data.user.id;
       targetUser = { id: data.user.id, confirmed: false };
       needsInvitation = true;
     }
@@ -121,6 +151,7 @@ Deno.serve(async (req: Request) => {
       },
     );
     if (createError || !created?.success || !created?.business_id) {
+      await cleanupCreatedPendingOwner();
       return json(409, {
         error: createError?.message || "لم يؤكد الخادم إنشاء النشاط وربط صاحبه.",
         invitation_sent: false,
@@ -150,6 +181,7 @@ Deno.serve(async (req: Request) => {
       owner_account_exists: !needsInvitation,
     }, origin);
   } catch (_error) {
+    try { await cleanupCreatedPendingOwner(); } catch (_cleanupError) { /* retain original failure */ }
     return json(400, { error: "تعذر معالجة طلب إنشاء النشاط." }, origin);
   }
 });
