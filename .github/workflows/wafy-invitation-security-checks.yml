@@ -1,0 +1,46 @@
+name: WAFY invitation and migration checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feature/branch-staff-foundation
+  push:
+    branches:
+      - feature/branch-staff-foundation
+
+jobs:
+  edge-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check WAFY Edge Functions
+        run: |
+          deno check supabase/functions/invite-branch-staff/index.ts
+          deno check supabase/functions/create-platform-business/index.ts
+
+  sql-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL parser
+        run: python -m pip install pglast
+      - name: Parse branch and invitation migrations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          paths = [
+              Path("supabase/migrations/202612200002_branch_staff_foundation.sql"),
+              Path("supabase/migrations/202612210001_invitation_rate_limits.sql"),
+          ]
+          for path in paths:
+              parse_sql(path.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {path}")
+          PY
