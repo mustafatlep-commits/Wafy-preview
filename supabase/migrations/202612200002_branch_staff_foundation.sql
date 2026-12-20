@@ -474,7 +474,10 @@ BEGIN
   PERFORM set_config('wafy.branch_id', p_branch_id::text, true);
   PERFORM set_config(
     'wafy.transaction_description',
-    COALESCE(NULLIF(pg_catalog.btrim(p_description), ''), 'إضافة نقاط'),
+    pg_catalog.left(
+      COALESCE(NULLIF(pg_catalog.btrim(p_description), ''), 'إضافة نقاط'),
+      500
+    ),
     true
   );
 
