@@ -50,8 +50,20 @@ Deno.serve(async (req: Request) => {
   // callback URL is not the one application origin/path this function serves.
   let inviteBaseUrl: URL;
     let createdPendingUserId: string | null = null;
+    let pendingBranchId: string | null = null;
     const cleanupCreatedPendingUser = async () => {
       if (!createdPendingUserId) return;
+      // Never delete an Auth user if the branch assignment may already have
+      // committed (for example, if the RPC response was interrupted).
+      if (pendingBranchId) {
+        const { data: assignment, error: assignmentCheckError } = await adminClient
+          .from("branch_members").select("user_id")
+          .eq("branch_id", pendingBranchId).eq("user_id", createdPendingUserId).maybeSingle();
+        if (assignmentCheckError || assignment) {
+          createdPendingUserId = null;
+          return;
+        }
+      }
       const pendingId = createdPendingUserId;
       const { error } = await adminClient.auth.admin.deleteUser(pendingId);
       if (!error) createdPendingUserId = null;
@@ -113,6 +125,7 @@ Deno.serve(async (req: Request) => {
       ? payload.email.trim().toLowerCase()
       : "";
     const requestedRole = payload?.role;
+    pendingBranchId = branchId;
 
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -305,6 +318,10 @@ Deno.serve(async (req: Request) => {
         invitation_sent: false,
       }, origin);
     }
+
+    // The branch assignment is committed. From this point onward the pending
+    // Auth user must be retained even if email delivery is ambiguous.
+    createdPendingUserId = null;
 
     if (invitationNeeded) {
       const inviteUrl = new URL(inviteBaseUrl.toString());
