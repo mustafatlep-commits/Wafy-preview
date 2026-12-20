@@ -43,19 +43,6 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  try {
-    const { data: callerData, error: callerError } = await callerClient.auth.getUser();
-    if (callerError || !callerData.user) return json(401, { error: "Invalid or expired session" }, origin);
-
-    // Authorize platform-admin access before using the service-role client for any
-    // Auth directory lookup or account creation. The database RPC re-checks this
-    // permission later, but that check alone would be too late to protect Auth admin APIs.
-    const { data: isPlatformAdmin, error: adminCheckError } = await callerClient.rpc("is_platform_admin");
-    if (adminCheckError || isPlatformAdmin !== true) {
-      return json(403, { error: "هذه العملية متاحة لصاحب المنصة فقط" }, origin);
-    }
-
-
     let createdPendingOwnerId: string | null = null;
     const cleanupCreatedPendingOwner = async () => {
       if (!createdPendingOwnerId) return;
@@ -73,6 +60,20 @@ Deno.serve(async (req: Request) => {
       if (error) throw new Error("Invitation rate-limit service is unavailable");
       return data === true;
     };
+
+
+  try {
+    const { data: callerData, error: callerError } = await callerClient.auth.getUser();
+    if (callerError || !callerData.user) return json(401, { error: "Invalid or expired session" }, origin);
+
+    // Authorize platform-admin access before using the service-role client for any
+    // Auth directory lookup or account creation. The database RPC re-checks this
+    // permission later, but that check alone would be too late to protect Auth admin APIs.
+    const { data: isPlatformAdmin, error: adminCheckError } = await callerClient.rpc("is_platform_admin");
+    if (adminCheckError || isPlatformAdmin !== true) {
+      return json(403, { error: "هذه العملية متاحة لصاحب المنصة فقط" }, origin);
+    }
+
 
     const payload = await req.json();
     const name = typeof payload?.name === "string" ? payload.name.trim() : "";
