@@ -305,7 +305,7 @@ function syncCloudState(recordPointChanges=true){
 async function syncCloudStateNow(recordPointChanges=true){
  if(activeStoreBusinessId!==cloudBusinessId)throw new Error('تم إيقاف المزامنة لحماية بيانات النشاط الحالي.');
  try{
-  const bp=state.businessProfile||{};const bu=await supabaseClient.from('businesses').update({name:bp.name||state.business,category:'lab',phone:bp.phone||null,email:bp.email||null}).eq('id',cloudBusinessId);if(bu.error)throw bu.error;
+  const bp=state.businessProfile||{};const businessUpdate={phone:bp.phone||null,email:bp.email||null};if(bp.name||state.business)businessUpdate.name=bp.name||state.business;const bu=await supabaseClient.from('businesses').update(businessUpdate).eq('id',cloudBusinessId);if(bu.error)throw bu.error;
   const existing=await supabaseClient.from('customers').select('id,full_name,phone,email').eq('business_id',cloudBusinessId);if(existing.error)throw existing.error;
   const byPhone=new Map((existing.data||[]).filter(x=>x.phone).map(x=>[x.phone,x]));
   for(const c of state.customers){
