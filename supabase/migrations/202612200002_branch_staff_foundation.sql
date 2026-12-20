@@ -75,6 +75,32 @@ AS $function$
   );
 $function$;
 
+-- Branch staff can operate in their branch, but only branch managers
+-- can read branch-level reports and transaction/redemption history.
+CREATE OR REPLACE FUNCTION public.wafy_is_assigned_branch_manager(
+  p_business_id uuid,
+  p_branch_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM public.branch_members bm
+    JOIN public.branches b
+      ON b.id = bm.branch_id AND b.business_id = bm.business_id
+    WHERE bm.business_id = p_business_id
+      AND bm.branch_id = p_branch_id
+      AND bm.user_id = auth.uid()
+      AND bm.role = 'manager'
+      AND bm.is_active = true
+      AND b.is_active = true
+  );
+$function$;
+
 CREATE OR REPLACE FUNCTION public.wafy_has_branch_access(
   p_business_id uuid,
   p_branch_id uuid
@@ -127,6 +153,8 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.wafy_is_assigned_branch(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.wafy_is_branch_business_member(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_is_assigned_branch_manager(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.wafy_is_assigned_branch_manager(uuid, uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.wafy_has_branch_access(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.wafy_can_manage_branch_members(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.wafy_is_assigned_branch(uuid, uuid) TO authenticated;
@@ -653,7 +681,7 @@ ON public.point_transactions
 FOR SELECT TO authenticated
 USING (
   branch_id IS NOT NULL
-  AND public.wafy_is_assigned_branch(business_id, branch_id)
+  AND public.wafy_is_assigned_branch_manager(business_id, branch_id)
 );
 
 DROP POLICY IF EXISTS redemptions_branch_read ON public.reward_redemptions;
