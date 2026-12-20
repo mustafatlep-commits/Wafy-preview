@@ -46,10 +46,13 @@ AS $function$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
     SELECT 1
     FROM public.branch_members bm
+    JOIN public.branches b
+      ON b.id = bm.branch_id AND b.business_id = bm.business_id
     WHERE bm.business_id = p_business_id
       AND bm.branch_id = p_branch_id
       AND bm.user_id = auth.uid()
       AND bm.is_active = true
+      AND b.is_active = true
   );
 $function$;
 
@@ -63,9 +66,12 @@ AS $function$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
     SELECT 1
     FROM public.branch_members bm
+    JOIN public.branches b
+      ON b.id = bm.branch_id AND b.business_id = bm.business_id
     WHERE bm.business_id = p_business_id
       AND bm.user_id = auth.uid()
       AND bm.is_active = true
+      AND b.is_active = true
   );
 $function$;
 
@@ -109,10 +115,13 @@ AS $function$
     OR EXISTS (
       SELECT 1
       FROM public.branch_members own
+      JOIN public.branches b
+        ON b.id = own.branch_id AND b.business_id = own.business_id
       WHERE own.branch_id = p_branch_id
         AND own.user_id = auth.uid()
         AND own.is_active = true
         AND own.role = 'manager'
+        AND b.is_active = true
     );
 $function$;
 
@@ -157,7 +166,7 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'يجب تسجيل الدخول أولاً';
   END IF;
-  IF p_user_id IS NULL OR p_is_active IS NULL OR p_role NOT IN ('manager', 'staff') THEN
+  IF p_user_id IS NULL OR p_is_active IS NULL OR p_role IS NULL OR p_role NOT IN ('manager', 'staff') THEN
     RAISE EXCEPTION 'بيانات موظف الفرع غير صحيحة';
   END IF;
 
@@ -502,10 +511,18 @@ BEGIN
     RAISE EXCEPTION 'يجب إدخال رقم هاتف أو بريد إلكتروني لمنع تكرار العميل';
   END IF;
 
-  PERFORM pg_advisory_xact_lock(
-    hashtext(p_business_id::text),
-    hashtext(COALESCE(v_phone, v_email))
-  );
+  IF v_phone IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(
+      hashtext(p_business_id::text),
+      hashtext('phone:' || v_phone)
+    );
+  END IF;
+  IF v_email IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(
+      hashtext(p_business_id::text),
+      hashtext('email:' || v_email)
+    );
+  END IF;
 
   SELECT count(DISTINCT c.id) INTO v_match_count
   FROM public.customers c
