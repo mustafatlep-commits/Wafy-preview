@@ -242,6 +242,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_kAmJEdrkHA84PXZ2on1O0A_Iaf7JvA8';
 let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':(localStorage.getItem('wafy_staff_login_mode')==='branch_staff'?'branch_staff':'super_admin');
 const authGate=document.getElementById('authGate');
 let landingLoginRequested=false;
+let branchInviteCompletionInProgress=false;
 const authError=document.getElementById('authError');
 function showAuthError(message){authError.textContent=message;authError.style.display='block'}
 function setAuthStatus(message,type=''){const el=document.getElementById('authCloudStatus');if(!el)return;el.textContent=message;el.className='auth-cloud-status'+(type?' '+type:'')}
@@ -475,6 +476,7 @@ async function loadBranchStaffPortal(){
  currentRole='branch_'+(available.some(x=>x.role==='manager')?'manager':'staff');
 }
 async function verifyOwner(session,requestedMode=staffLoginMode){
+ if(branchInviteCompletionInProgress)return;
  const app=document.querySelector('.app');
  if(isExpiredBranchInviteLink()){
   currentRole=null;landingLoginRequested=true;authGate.style.display='grid';document.getElementById('wafyLanding').style.display='none';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';
@@ -573,14 +575,24 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  if(password.length<8){message.textContent='كلمة المرور يجب ألا تقل عن 8 أحرف.';return;}
  if(password!==confirm){message.textContent='كلمتا المرور غير متطابقتين.';return;}
  button.disabled=true;button.textContent='جارٍ تفعيل الحساب...';
+ branchInviteCompletionInProgress=true;
  try{
   staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');
   const {data,error}=await supabaseClient.auth.updateUser({password});
   if(error)throw error;
-  window.history.replaceState({},document.title,window.location.pathname+window.location.search);
+  // Consume the invitation marker and credentials so the callback screen is not reopened.
+  const callbackUrl=new URL(window.location.href);
+  callbackUrl.searchParams.delete('wafy_flow');
+  window.history.replaceState({},document.title,callbackUrl.pathname+callbackUrl.search);
   message.textContent='تم إعداد كلمة المرور. جارٍ التحقق من عضوية الفرع...';
-  await verifyOwner(data?.user?{user:data.user}: (await supabaseClient.auth.getSession()).data.session,'branch_staff');
- }catch(err){message.textContent='تعذر تفعيل الحساب: '+(err?.message||String(err));}
+  branchInviteCompletionInProgress=false;
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  await verifyOwner(sessionData.session|| (data?.user?{user:data.user}:null),'branch_staff');
+ }catch(err){
+  branchInviteCompletionInProgress=false;
+  message.textContent='تعذر تفعيل الحساب: '+(err?.message||String(err));
+ }
  finally{button.disabled=false;button.textContent='تفعيل الحساب';}
 });
 document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
