@@ -601,7 +601,7 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
   const callbackUrl=new URL(window.location.href);
   callbackUrl.searchParams.delete('wafy_flow');
   window.history.replaceState({},document.title,callbackUrl.pathname+callbackUrl.search);
-  message.textContent='تم إعداد كلمة المرور. جارٍ التحقق من عضوية الفرع...';
+  message.textContent=ownerInvite?'تم إعداد كلمة المرور. جارٍ فتح لوحة نشاطك...':'تم إعداد كلمة المرور. جارٍ التحقق من عضوية الفرع...';
   branchInviteCompletionInProgress=false;
   const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError)throw sessionError;
