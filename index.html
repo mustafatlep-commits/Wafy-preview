@@ -408,8 +408,21 @@ async function handleBranchAdminAction(button){
  }catch(err){if(status)status.textContent='تعذر تنفيذ الإجراء: '+(err.message||err);else alert('تعذر تنفيذ الإجراء: '+(err.message||err));}
  finally{button.disabled=false;}
 }
+function getAuthCallbackParams(){
+ const hash=new URLSearchParams(window.location.hash.replace(/^#/,'')); 
+ const query=new URLSearchParams(window.location.search);
+ return {hash,query};
+}
 function isBranchInviteLink(){
- const hash=new URLSearchParams(window.location.hash.replace(/^#/,''));return hash.get('type')==='invite';
+ const {hash,query}=getAuthCallbackParams();
+ return hash.get('type')==='invite'||query.get('wafy_flow')==='branch_invite';
+}
+function isExpiredBranchInviteLink(){
+ const {hash,query}=getAuthCallbackParams();
+ const code=hash.get('error_code')||query.get('error_code')||'';
+ const error=hash.get('error')||query.get('error')||'';
+ return query.get('wafy_flow')==='branch_invite'&&
+  (code==='otp_expired'||code==='access_denied'||error==='access_denied');
 }
 function showBranchInviteSetup(){
  document.getElementById('wafyLanding').style.display='none';
@@ -461,6 +474,11 @@ async function loadBranchStaffPortal(){
 }
 async function verifyOwner(session,requestedMode=staffLoginMode){
  const app=document.querySelector('.app');
+ if(isExpiredBranchInviteLink()){
+  currentRole=null;landingLoginRequested=true;authGate.style.display='grid';document.getElementById('wafyLanding').style.display='none';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';
+  showAuthError('انتهت صلاحية رابط الدعوة أو لم يعد صالحًا. اطلب من مسؤول الفرع إعادة إرسال الدعوة إلى بريدك الإلكتروني.');
+  return;
+ }
  if(!session){currentRole=null;authGate.style.display=landingLoginRequested?'grid':'none';document.getElementById('wafyLanding').style.display=landingLoginRequested?'none':'';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';return}
  if(isBranchInviteLink()){
   staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');showBranchInviteSetup();return;
@@ -504,11 +522,17 @@ async function initCloudAuth(){
  try{
   if(!window.supabase?.createClient){setAuthStatus('تعذر تحميل مكتبة Supabase. تأكد من الإنترنت ثم حدّث الصفحة.','error');showAuthError('مكتبة الاتصال لم يتم تحميلها.');return}
   supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-  const {data,error}=await supabaseClient.auth.getSession();
+  // Subscribe immediately so the initial redirect/session event cannot be missed.
+  supabaseClient.auth.onAuthStateChange((event,nextSession)=>{
+   if(!['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED','USER_UPDATED','PASSWORD_RECOVERY'].includes(event))return;
+   Promise.resolve().then(()=>verifyOwner(nextSession,staffLoginMode)).catch(e=>{
+    setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');
+    showAuthError('تعذر التحقق من الحساب: '+(e?.message||e));
+   });
+  });
+  const {error}=await supabaseClient.auth.getSession();
   if(error)throw error;
   setAuthStatus('الاتصال بخدمة تسجيل الدخول جاهز. يمكنك تسجيل الدخول.','ok');
-  await verifyOwner(data?.session||null,staffLoginMode);
-  supabaseClient.auth.onAuthStateChange((_event,nextSession)=>{Promise.resolve().then(()=>verifyOwner(nextSession,staffLoginMode)).catch(e=>{setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');showAuthError('تعذر التحقق من الحساب: '+(e?.message||e))})});
  }catch(e){setAuthStatus('تعذر الاتصال بخدمة تسجيل الدخول. راجع الإنترنت ثم أعد المحاولة.','error');showAuthError('خطأ في تهيئة تسجيل الدخول: '+(e?.message||e))}
 }
 function openWafyLogin(mode){landingLoginRequested=true;const landing=document.getElementById('wafyLanding');if(landing)landing.style.display='none';authGate.style.display='grid';document.getElementById('authForm').style.display='block';document.getElementById('customerOtpBox').style.display='none';document.getElementById('customerModeBtn').style.display='block';document.getElementById('authError').style.display='none';if(mode==='customer'){document.getElementById('customerModeBtn').click();}else if(mode==='business_owner'){document.getElementById('businessLoginMode').click();}else{document.getElementById('platformLoginMode').click();}}
