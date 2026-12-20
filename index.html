@@ -522,10 +522,11 @@ async function initCloudAuth(){
  try{
   if(!window.supabase?.createClient){setAuthStatus('تعذر تحميل مكتبة Supabase. تأكد من الإنترنت ثم حدّث الصفحة.','error');showAuthError('مكتبة الاتصال لم يتم تحميلها.');return}
   supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-  // Subscribe immediately so the initial redirect/session event cannot be missed.
+  let authVerificationQueue=Promise.resolve();
+  // Subscribe immediately and serialize auth events to avoid overlapping UI transitions.
   supabaseClient.auth.onAuthStateChange((event,nextSession)=>{
    if(!['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED','USER_UPDATED','PASSWORD_RECOVERY'].includes(event))return;
-   Promise.resolve().then(()=>verifyOwner(nextSession,staffLoginMode)).catch(e=>{
+   authVerificationQueue=authVerificationQueue.then(()=>verifyOwner(nextSession,staffLoginMode)).catch(e=>{
     setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');
     showAuthError('تعذر التحقق من الحساب: '+(e?.message||e));
    });
