@@ -20,6 +20,25 @@ FROM PUBLIC, anon, authenticated;
 -- Branches are deactivated, not physically deleted, through the application.
 REVOKE DELETE ON TABLE public.branches FROM PUBLIC, anon, authenticated;
 
+-- Branch-only manager/staff access must not remain in business_members,
+-- whose existing RLS policies grant business-wide access. Stop before any DDL
+-- if legacy rows still need an explicit branch assignment and conversion.
+DO $
+DECLARE
+  v_legacy_count bigint;
+BEGIN
+  SELECT count(*) INTO v_legacy_count
+  FROM public.business_members
+  WHERE role IN ('manager', 'staff');
+
+  IF v_legacy_count > 0 THEN
+    RAISE EXCEPTION
+      'Branch migration blocked: % legacy business-wide manager/staff memberships must be reviewed and converted to branch_members first',
+      v_legacy_count;
+  END IF;
+END;
+$;
+
 -- The composite unique key already exists in production as branches_id_business_id_key.
 -- Do not create a duplicate constraint.
 
@@ -74,6 +93,9 @@ BEGIN
       RAISE EXCEPTION 'لا يمكن الجمع بين صلاحية النشاط العامة وصلاحية موظف الفرع لنفس النشاط';
     END IF;
   ELSE
+    IF NEW.role IN ('manager', 'staff') THEN
+      RAISE EXCEPTION 'أدوار manager/staff يجب أن تكون داخل branch_members؛ business_members مخصص لصاحب النشاط والإدارة العامة فقط';
+    END IF;
     IF EXISTS (
       SELECT 1 FROM public.branch_members bm
       WHERE bm.business_id = NEW.business_id
@@ -96,7 +118,7 @@ EXECUTE FUNCTION public.wafy_prevent_dual_business_branch_membership();
 
 DROP TRIGGER IF EXISTS wafy_prevent_dual_membership_business ON public.business_members;
 CREATE TRIGGER wafy_prevent_dual_membership_business
-BEFORE INSERT OR UPDATE OF business_id, user_id ON public.business_members
+BEFORE INSERT OR UPDATE OF business_id, user_id, role ON public.business_members
 FOR EACH ROW
 EXECUTE FUNCTION public.wafy_prevent_dual_business_branch_membership();
 
