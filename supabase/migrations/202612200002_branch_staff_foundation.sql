@@ -2,6 +2,24 @@
 -- Draft migration for review only. Do not run until the matching frontend/invitation flow is ready.
 BEGIN;
 
+-- RLS does not protect TRUNCATE, and table-level TRIGGER/REFERENCES/MAINTAIN
+-- grants are not needed by the browser clients. Revoke these broad grants
+-- explicitly because earlier project grants included them for anon/authenticated.
+REVOKE TRUNCATE, REFERENCES, TRIGGER, MAINTAIN
+ON TABLE
+  public.branches,
+  public.business_members,
+  public.customers,
+  public.loyalty_accounts,
+  public.point_transactions,
+  public.reward_redemptions,
+  public.rewards,
+  public.business_point_rules
+FROM PUBLIC, anon, authenticated;
+
+-- Branches are deactivated, not physically deleted, through the application.
+REVOKE DELETE ON TABLE public.branches FROM PUBLIC, anon, authenticated;
+
 -- The composite unique key already exists in production as branches_id_business_id_key.
 -- Do not create a duplicate constraint.
 
