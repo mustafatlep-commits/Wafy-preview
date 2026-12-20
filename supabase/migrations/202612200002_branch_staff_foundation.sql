@@ -690,7 +690,7 @@ ON public.reward_redemptions
 FOR SELECT TO authenticated
 USING (
   branch_id IS NOT NULL
-  AND public.wafy_is_assigned_branch(business_id, branch_id)
+  AND public.wafy_is_assigned_branch_manager(business_id, branch_id)
 );
 
 COMMIT;
