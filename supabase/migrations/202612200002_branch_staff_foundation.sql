@@ -859,4 +859,212 @@ USING (
   AND public.wafy_is_assigned_branch_manager(business_id, branch_id)
 );
 
+
+-- 10) Branch users may read the shared business point rules for purchase previews.
+DROP POLICY IF EXISTS "branch members read point rules" ON public.business_point_rules;
+CREATE POLICY "branch members read point rules"
+  ON public.business_point_rules
+  FOR SELECT TO authenticated
+  USING (
+    public.has_business_role(
+      business_id,
+      ARRAY['owner','admin']::text[]
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM public.branch_members bm
+      JOIN public.branches b
+        ON b.id = bm.branch_id
+       AND b.business_id = bm.business_id
+      WHERE bm.business_id = business_point_rules.business_id
+        AND bm.user_id = (SELECT auth.uid())
+        AND bm.is_active = true
+        AND b.is_active = true
+    )
+  );
+
+-- The legacy manual-points RPC is restricted to business owners/admins.
+-- Branch-only staff must use the purchase-amount RPC below.
+CREATE OR REPLACE FUNCTION public.wafy_adjust_points_for_branch(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_loyalty_account_id uuid,
+  p_points integer,
+  p_description text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_balance integer;
+  v_new_balance integer;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF NOT public.has_business_role(
+    p_business_id,
+    ARRAY['owner','admin']::text[]
+  ) THEN
+    RAISE EXCEPTION 'Manual point adjustments require business owner/admin permission';
+  END IF;
+  IF p_points IS NULL OR p_points <= 0 THEN
+    RAISE EXCEPTION 'Points to add must be a positive integer';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id
+      AND b.business_id = p_business_id
+      AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Branch not found or inactive';
+  END IF;
+
+  SELECT la.points_balance INTO v_balance
+  FROM public.loyalty_accounts la
+  JOIN public.customers c
+    ON c.id = la.customer_id AND c.business_id = la.business_id
+  WHERE la.id = p_loyalty_account_id
+    AND la.business_id = p_business_id
+    AND c.archived_at IS NULL
+  FOR UPDATE OF la;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Loyalty account not found';
+  END IF;
+
+  IF v_balance::bigint + p_points::bigint > 2147483647 THEN
+    RAISE EXCEPTION 'Invalid resulting points balance';
+  END IF;
+  v_new_balance := v_balance + p_points;
+
+  PERFORM set_config('wafy.branch_id', p_branch_id::text, true);
+  PERFORM set_config(
+    'wafy.transaction_description',
+    pg_catalog.left(
+      COALESCE(NULLIF(pg_catalog.btrim(p_description), ''), 'إضافة نقاط يدوية'),
+      500
+    ),
+    true
+  );
+
+  UPDATE public.loyalty_accounts
+  SET points_balance = v_new_balance
+  WHERE id = p_loyalty_account_id
+    AND business_id = p_business_id;
+
+  RETURN jsonb_build_object('success', true, 'new_balance', v_new_balance);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) TO authenticated;
+
+-- Purchase amount is authoritative: the server calculates earned points from
+-- the business rules, so a branch-only user cannot submit an arbitrary points count.
+CREATE OR REPLACE FUNCTION public.wafy_earn_purchase_points_for_branch(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_loyalty_account_id uuid,
+  p_purchase_amount numeric
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_balance integer;
+  v_new_balance integer;
+  v_remaining numeric(14,2);
+  v_units numeric;
+  v_points bigint := 0;
+  v_rule record;
+  v_description text;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF p_purchase_amount IS NULL
+     OR p_purchase_amount <= 0
+     OR p_purchase_amount > 9999999999.99
+     OR p_purchase_amount <> pg_catalog.round(p_purchase_amount, 2) THEN
+    RAISE EXCEPTION 'Enter a valid purchase amount greater than zero (up to 2 decimals)';
+  END IF;
+  IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
+    RAISE EXCEPTION 'Not authorized for this branch';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id
+      AND b.business_id = p_business_id
+      AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Branch not found or inactive';
+  END IF;
+
+  v_remaining := p_purchase_amount;
+  FOR v_rule IN
+    SELECT r.amount, r.points
+    FROM public.business_point_rules r
+    WHERE r.business_id = p_business_id
+    ORDER BY r.amount DESC
+  LOOP
+    v_units := pg_catalog.floor(v_remaining / v_rule.amount);
+    IF v_units > 0 THEN
+      v_points := v_points + v_units::bigint * v_rule.points::bigint;
+      v_remaining := pg_catalog.round(v_remaining - (v_units * v_rule.amount), 2);
+    END IF;
+  END LOOP;
+
+  IF v_points <= 0 THEN
+    RAISE EXCEPTION 'Purchase amount does not meet any point rule';
+  END IF;
+  IF v_points > 2147483647 THEN
+    RAISE EXCEPTION 'Calculated points exceed the allowed balance limit';
+  END IF;
+
+  SELECT la.points_balance INTO v_balance
+  FROM public.loyalty_accounts la
+  JOIN public.customers c
+    ON c.id = la.customer_id
+   AND c.business_id = la.business_id
+  WHERE la.id = p_loyalty_account_id
+    AND la.business_id = p_business_id
+    AND c.archived_at IS NULL
+  FOR UPDATE OF la;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Loyalty account not found';
+  END IF;
+  IF v_balance::bigint + v_points > 2147483647 THEN
+    RAISE EXCEPTION 'Resulting points balance exceeds the allowed limit';
+  END IF;
+  v_new_balance := (v_balance::bigint + v_points)::integer;
+
+  v_description :=
+    'مشتريات بقيمة ' || p_purchase_amount::text ||
+    ' جنيه — ' || v_points::text || ' نقطة';
+
+  PERFORM set_config('wafy.branch_id', p_branch_id::text, true);
+  PERFORM set_config('wafy.transaction_description', v_description, true);
+
+  UPDATE public.loyalty_accounts
+  SET points_balance = v_new_balance
+  WHERE id = p_loyalty_account_id
+    AND business_id = p_business_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'purchase_amount', p_purchase_amount,
+    'points_earned', v_points,
+    'new_balance', v_new_balance,
+    'unqualified_amount', v_remaining
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_earn_purchase_points_for_branch(uuid, uuid, uuid, numeric) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.wafy_earn_purchase_points_for_branch(uuid, uuid, uuid, numeric) TO authenticated;
+
 COMMIT;
