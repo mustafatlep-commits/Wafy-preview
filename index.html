@@ -422,15 +422,19 @@ function getAuthCallbackParams(){
  const query=new URLSearchParams(window.location.search);
  return {hash,query};
 }
+function isBusinessOwnerInviteLink(){
+ const {query}=getAuthCallbackParams();
+ return query.get('wafy_flow')==='business_owner_invite';
+}
 function isBranchInviteLink(){
  const {hash,query}=getAuthCallbackParams();
- return hash.get('type')==='invite'||query.get('wafy_flow')==='branch_invite';
+ return hash.get('type')==='invite'||query.get('wafy_flow')==='branch_invite'||isBusinessOwnerInviteLink();
 }
 function isExpiredBranchInviteLink(){
  const {hash,query}=getAuthCallbackParams();
  const code=hash.get('error_code')||query.get('error_code')||'';
  const error=hash.get('error')||query.get('error')||'';
- return query.get('wafy_flow')==='branch_invite'&&
+ return ['branch_invite','business_owner_invite'].includes(query.get('wafy_flow'))&&
   (code==='otp_expired'||code==='access_denied'||error==='access_denied');
 }
 function showBranchInviteSetup(){
@@ -491,7 +495,13 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  }
  if(!session){currentRole=null;authGate.style.display=landingLoginRequested?'grid':'none';document.getElementById('wafyLanding').style.display=landingLoginRequested?'none':'';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';return}
  if(isBranchInviteLink()){
-  staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');showBranchInviteSetup();return;
+  const ownerInvite=isBusinessOwnerInviteLink();
+  staffLoginMode=ownerInvite?'business_owner':'branch_staff';
+  localStorage.setItem('wafy_staff_login_mode',staffLoginMode);
+  document.querySelector('#branchInviteSetup h2').textContent=ownerInvite?'تفعيل حساب صاحب النشاط':'تفعيل حساب موظف الفرع';
+  document.querySelector('#branchInviteSetup .brand small').textContent=ownerInvite?'Business owner invitation':'Branch staff invitation';
+  document.querySelector('#branchInviteSetup p').textContent=ownerInvite?'أنشئ كلمة مرور لحسابك لبدء إدارة نشاطك على WAFY.':'أنشئ كلمة مرور لحسابك لإكمال قبول الدعوة.';
+  showBranchInviteSetup();return;
  }
  document.getElementById('wafyLanding').style.display='none';
  document.getElementById('branchInviteSetup').style.display='none';
@@ -583,7 +593,8 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  button.disabled=true;button.textContent='جارٍ تفعيل الحساب...';
  branchInviteCompletionInProgress=true;
  try{
-  staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');
+  const ownerInvite=isBusinessOwnerInviteLink();
+  staffLoginMode=ownerInvite?'business_owner':'branch_staff';localStorage.setItem('wafy_staff_login_mode',staffLoginMode);
   const {data,error}=await supabaseClient.auth.updateUser({password});
   if(error)throw error;
   // Consume the invitation marker and credentials so the callback screen is not reopened.
@@ -594,7 +605,7 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
   branchInviteCompletionInProgress=false;
   const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError)throw sessionError;
-  await verifyOwner(sessionData.session|| (data?.user?{user:data.user}:null),'branch_staff');
+  await verifyOwner(sessionData.session|| (data?.user?{user:data.user}:null),ownerInvite?'business_owner':'branch_staff');
  }catch(err){
   branchInviteCompletionInProgress=false;
   message.textContent='تعذر تفعيل الحساب: '+(err?.message||String(err));
@@ -1273,9 +1284,17 @@ async function createPlatformBusiness(){
  if(!name||!ownerEmail){alert('أدخل اسم النشاط والبريد الإلكتروني لحساب المالك.');return}
  if(phone&&!/^\d{11}$/.test(phone)){alert('رقم الهاتف غير صالح. يجب إدخال 11 رقمًا بالضبط.');$('platformNewPhone').focus();return}
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)){alert('البريد الإلكتروني لحساب المالك غير صحيح.');return}
- const btn=$('createPlatformBusiness');btn.disabled=true;btn.textContent='جارٍ الإنشاء...';
- try{const {data,error}=await supabaseClient.rpc('wafy_platform_create_business',{p_name:name,p_category:category||null,p_phone:phone||null,p_email:email||null,p_address:address||null,p_owner_email:ownerEmail});if(error)throw error;const result=Array.isArray(data)?data[0]:data;if(!result?.success)throw new Error('لم يؤكد الخادم إنشاء النشاط.');await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},result.business_id||result.id||null);['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');$('platformCreateStatus').textContent='تم إنشاء النشاط وربط حساب صاحبه.';await loadPlatformData();alert('تم إنشاء النشاط بنجاح.');}
- catch(e){$('platformCreateStatus').textContent='تعذر الإنشاء: '+(e.message||e);alert('تعذر إنشاء النشاط: '+(e.message||e));}
+ const btn=$('createPlatformBusiness');btn.disabled=true;btn.textContent='جارٍ إنشاء النشاط وتجهيز دعوة المالك...';
+ try{
+  const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{name,category,phone,email,address,owner_email:ownerEmail}});
+  if(error)throw error;
+  if(!data?.success||!data?.business_id)throw new Error(data?.error||'لم يؤكد الخادم إنشاء النشاط وربط صاحبه.');
+  await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},data.business_id);
+  ['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');
+  $('platformCreateStatus').textContent=data.invitation_sent===true?'تم إنشاء النشاط وإرسال دعوة المالك إلى البريد الإلكتروني.':data.invitation_sent==='unknown'?'تم إنشاء النشاط وربط صاحبه، لكن لم نتمكن من تأكيد وصول رسالة الدعوة.':'تم إنشاء النشاط وربطه بحساب موجود بالفعل؛ يمكن لصاحبه تسجيل الدخول.';
+  await loadPlatformData();
+  alert($('platformCreateStatus').textContent);
+ }catch(e){$('platformCreateStatus').textContent='تعذر الإنشاء: '+(e.message||e);alert('تعذر إنشاء النشاط: '+(e.message||e));}
  finally{btn.disabled=false;btn.textContent='إنشاء النشاط وربط صاحبه';}
 }
 function openModal(id){$(id).classList.add('show')}function closeModal(id){$(id).classList.remove('show')}
