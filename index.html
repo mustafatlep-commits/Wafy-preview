@@ -186,6 +186,12 @@
 </section><section class="page" id="page-platform-notifications"><div class="welcome"><div><h1>مركز التنبيهات</h1><p>متابعة الحالات التي تحتاج إلى مراجعة أو إجراء داخل المنصة.</p></div><button class="secondary" id="refreshPlatformNotifications" type="button">↻ تحديث التنبيهات</button></div><div class="panel"><div class="panelhead"><h3>التنبيهات الحالية</h3><span class="muted" id="platformNotificationsUpdated">تعتمد على البيانات المتاحة من قاعدة البيانات</span></div><div id="platformNotificationList" class="activity"><div class="empty">جارٍ تحميل التنبيهات...</div></div></div><div class="note">يتم تحديث التنبيهات عند فتح المركز أو تحديث بيانات إدارة المنصة. لا تُرسل إشعارات فورية خارج التطبيق في هذه المرحلة.</div></section><section class="page" id="page-platform-businesses"><div class="welcome"><div><h1>إضافة نشاط جديد</h1><p>إضافة معمل أو صيدلية أو عيادة وربط حساب مالك النشاط.</p></div></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>إضافة نشاط تجاري جديد</h3></div>
 <div class="settingsgrid"><label class="field">اسم النشاط<input id="platformNewName" placeholder="اسم المعمل أو الصيدلية أو العيادة"></label><label class="field">نوع النشاط<input id="platformNewCategory" placeholder="معمل تحاليل / صيدلية / عيادة"></label><label class="field">رقم الهاتف<input id="platformNewPhone" inputmode="tel"></label><label class="field">البريد الإلكتروني<input id="platformNewEmail" type="email"></label><label class="field">العنوان<input id="platformNewAddress"></label><label class="field">البريد الإلكتروني لحساب المالك<input id="platformNewOwnerEmail" type="email" placeholder="owner@example.com" autocomplete="email"></label></div>
 <button class="primary" id="createPlatformBusiness">إنشاء النشاط وربط صاحبه</button><div class="muted" id="platformCreateStatus" style="margin-top:9px">يلزم أن يكون حساب المالك مسجلاً مسبقاً في Supabase Auth.</div></div>
+<div class="panel" id="platformBranchAdminPanel" style="margin-top:15px">
+ <div class="panelhead"><h3>إدارة فروع الأنشطة</h3><span class="tag">Super Admin</span></div>
+ <p class="muted">اختر نشاطًا لإدارة فروعه وتعيين مسؤولي الفروع والموظفين.</p>
+ <label class="field">النشاط التجاري<select id="platformBranchBusinessSelect"></select></label>
+ <div id="platformBranchAdminContent"></div>
+</div>
 
 </section><section class="page" id="page-platform-members"><div class="welcome"><div><h1>المشاركون</h1><p>إدارة أصحاب الأنشطة والمستخدمين وصلاحيات مشاركتهم.</p></div></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>الأنشطة التجارية</h3></div><div class="note">إيقاف النشاط يوقف المعمل أو الصيدلية أو العيادة بالكامل على المنصة، ولا يحذف العملاء أو النقاط أو أي بيانات. يمكنك إعادة تفعيله في أي وقت.</div><div class="tablewrap"><table class="data"><thead><tr><th>النشاط</th><th>النوع</th><th>الحالة</th><th>تاريخ الإنشاء</th><th>الإجراء</th></tr></thead><tbody id="platformBusinessRows"><tr><td colspan="5" class="empty">اضغط تحديث البيانات.</td></tr></tbody></table></div></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>المشاركون وأصحاب الأنشطة</h3></div><div class="note">إيقاف المشاركة يوقف صلاحية هذا المستخدم فقط داخل النشاط المحدد، ولا يوقف النشاط نفسه أو يؤثر على بقية المشاركين والعملاء.</div><div class="toolbar" style="margin-top:14px"><input id="platformMemberSearch" class="search" type="search" placeholder="ابحث باسم النشاط أو المالك أو البريد أو الدور" aria-label="البحث في المشاركين"><select id="platformMemberRoleFilter" class="search" aria-label="تصفية حسب الدور" style="min-width:145px;flex:0 1 170px"><option value="">كل الأدوار</option></select><select id="platformMemberStatusFilter" class="search" aria-label="تصفية حسب الحالة" style="min-width:130px;flex:0 1 150px"><option value="">كل الحالات</option><option value="active">نشط</option><option value="inactive">موقوف</option></select><button class="secondary" id="clearPlatformMemberFilters" type="button">مسح البحث</button></div><div class="muted" id="platformMemberResults" style="margin-bottom:9px">—</div><div class="tablewrap"><table class="data"><thead><tr><th>النشاط</th><th>صاحب النشاط / بريد التواصل</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="platformMemberRows"><tr><td colspan="5" class="empty">اضغط تحديث البيانات.</td></tr></tbody></table></div></div>
 </section><section class="page" id="page-platform-subscriptions"><div class="welcome"><div><h1>الاشتراكات</h1><p>متابعة التجارب المجانية وحالات الاشتراك ومواعيد الانتهاء.</p></div></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>الاشتراكات</h3></div><div id="platformTrialAlerts" class="note" style="margin-bottom:12px">سيظهر هنا تنبيه عند اقتراب انتهاء فترة التجربة خلال 24 ساعة أو عند انتهائها.</div><div class="toolbar" style="margin:14px 0"><input id="platformSubscriptionSearch" class="search" type="search" placeholder="ابحث باسم النشاط" aria-label="البحث عن اشتراك باسم النشاط"><select id="platformSubscriptionStatusFilter" class="search" aria-label="تصفية حسب حالة الاشتراك" style="min-width:150px;flex:0 1 180px"><option value="">كل الحالات</option></select><button class="secondary" id="clearPlatformSubscriptionFilters" type="button">مسح البحث</button></div><div class="muted" id="platformSubscriptionResults" style="margin-bottom:9px">—</div><div class="tablewrap"><table class="data"><thead><tr><th>النشاط</th><th>الحالة</th><th>بداية الاشتراك</th><th>نهاية الاشتراك</th><th>الإجراء</th></tr></thead><tbody id="platformSubscriptionRows"><tr><td colspan="5" class="empty">اضغط تحديث البيانات.</td></tr></tbody></table></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>طلبات دفع الاشتراكات</h3><button class="secondary" id="refreshPaymentRequests">تحديث الطلبات</button></div><div class="note">طلبات التحويل إلى محفظة اتصالات كاش 01118285658. لا تعتمد أي طلب قبل التأكد من وصول المبلغ فعليًا.</div><div class="toolbar" style="margin:14px 0"><input id="platformPaymentSearch" class="search" type="search" placeholder="ابحث باسم النشاط أو رقم العملية" aria-label="البحث في طلبات الدفع"><select id="platformPaymentStatusFilter" class="search" aria-label="تصفية حسب حالة طلب الدفع" style="min-width:150px;flex:0 1 180px"><option value="">كل الحالات</option><option value="pending">بانتظار المراجعة</option><option value="approved">مقبول</option><option value="rejected">مرفوض</option></select><button class="secondary" id="clearPlatformPaymentFilters" type="button">مسح البحث</button></div><div class="muted" id="platformPaymentResults" style="margin-bottom:9px">—</div><div class="tablewrap"><table class="data"><thead><tr><th>النشاط</th><th>المبلغ</th><th>رقم العملية</th><th>الحالة</th><th>تاريخ الطلب</th><th>الإجراء</th></tr></thead><tbody id="platformPaymentRows"><tr><td colspan="6" class="empty">اضغط تحديث الطلبات.</td></tr></tbody></table></div><div class="muted" id="platformPaymentStatus" style="margin-top:9px">طلبات الدفع بانتظار المراجعة.</div></div><div class="note">إيقاف الاشتراك لا يحذف النشاط أو العملاء أو النقاط. الحذف النهائي للنشاط غير متاح من هذه الشاشة لحماية البيانات المرتبطة.</div></div>
@@ -202,7 +208,12 @@
 <section class="page" id="page-scanner"><div class="welcome"><div><h1>مسح بطاقة QR</h1><p>امسح بطاقة العميل للتحقق من عضويته ورصيد نقاطه.</p></div></div><div class="panel" style="max-width:650px"><div id="qr-reader" style="width:100%;max-width:480px;margin:auto"></div><div class="profile-actions"><button class="primary" id="startQrScan">تشغيل الكاميرا</button><button class="secondary" id="stopQrScan">إيقاف الكاميرا</button></div><div id="scanResult" class="note">اضغط تشغيل الكاميرا واسمح بالوصول للكاميرا.</div></div></section>
 <section class="page" id="page-profile"><div class="welcome"><div><h1>الملف الشخصي للعميل</h1><p>بيانات العميل ورصيد النقاط وسجل عملياته.</p></div><button class="secondary" id="profileBack">العودة للعملاء</button></div><div id="profileContent" class="panel"><div class="empty">اختر عميلاً من صفحة العملاء لعرض ملفه الشخصي.</div></div></section>
 <section class="page" id="page-business"><div class="welcome"><div><h1>ملف معمل الشفاء</h1><p>إدارة بيانات النشاط التجاري الظاهرة على بطاقات العملاء.</p></div><span class="tag">حساب النشاط التجريبي</span></div><div class="panel" style="max-width:760px"><div class="profile-grid"><label class="field">اسم المعمل<input id="bizName" placeholder="اسم النشاط"></label><label class="field">نوع النشاط<input id="bizType" value="معمل تحاليل طبية" placeholder="نوع النشاط"></label><label class="field">رقم الهاتف<input id="bizPhone" inputmode="tel" placeholder="رقم التواصل"></label><label class="field">البريد الإلكتروني<input id="bizEmail" type="email" placeholder="البريد الإلكتروني"></label></div><label class="field">العنوان<input id="bizAddress" placeholder="عنوان المعمل"></label><label class="field">وصف مختصر<input id="bizDescription" placeholder="نبذة عن النشاط"></label><div class="profile-actions"><button class="primary" id="saveBusinessProfile">حفظ ملف المعمل</button><button class="secondary" id="businessToDashboard">العودة للوحة التحكم</button></div><div class="note">هذه البيانات محفوظة محلياً على هذا الجهاز في النسخة التجريبية. لم يتم إعداد حساب دخول مستقل أو مزامنة سحابية بعد.</div></div></section>
-<section class="page" id="page-settings"><div class="welcome"><div><h1>إعدادات النشاط</h1><p>بيانات النشاط وقواعد النقاط والاشتراك.</p></div></div><div class="panel" style="margin-bottom:14px"><div class="panelhead"><h3>اشتراك WAFY</h3><span class="tag" id="businessSubscriptionStatus">جارٍ التحقق...</span></div><div class="settingsgrid"><div><div class="muted">تاريخ بداية الاشتراك</div><b id="businessSubscriptionStart">—</b></div><div><div class="muted">تاريخ انتهاء الاشتراك</div><b id="businessSubscriptionEnd">—</b></div></div><div class="muted" id="businessSubscriptionUpdated" style="margin-top:10px">يتم عرض بيانات الاشتراك المسجلة للنشاط.</div></div><div class="panel" style="margin-bottom:14px"><div class="panelhead"><h3>دعم منصة WAFY</h3></div><p class="muted">للاستفسارات أو المساعدة الفنية، تواصل مباشرة مع فريق دعم المنصة.</p><a class="primary" id="wafySupportLink" href="https://wa.me/201105816886?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D9%85%D9%86%D8%B5%D8%A9%20WAFY" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">تواصل مع دعم المنصة عبر واتساب</a><div class="muted" style="margin-top:8px" dir="ltr">01105816886</div></div><div class="settingsgrid"><div class="panel"><h3>بيانات النشاط</h3><label class="field">اسم النشاط<input id="businessName" value="معمل الشفاء للتحاليل الطبية"></label><button class="primary" id="saveBusiness">حفظ البيانات</button></div><div class="panel"><h3>قواعد النقاط</h3><p class="muted">أضف أكثر من قاعدة لتحديد النقاط المستحقة مقابل قيمة المشتريات المؤهلة.</p><div id="pointRulesList"></div><button class="secondary" type="button" id="addPointRule" style="margin:8px 0 12px">＋ إضافة قاعدة جديدة</button><label class="field">الحد الأدنى للاستبدال<input id="minRedeem" type="number" min="1" value="100"></label><button class="primary" id="saveRules">حفظ القواعد</button></div></div><div class="panel" style="margin-top:14px"><div class="panelhead"><h3>تخصيص تكلفة المكافآت بالنقاط</h3><span class="muted">حدد عدد النقاط المطلوبة لكل مكافأة</span></div><div id="rewardSettings"></div><button class="primary" id="saveRewardRules">حفظ تعديلات المكافآت</button>
+<section class="page" id="page-settings"><div class="welcome"><div><h1>إعدادات النشاط</h1><p>بيانات النشاط وقواعد النقاط والاشتراك.</p></div></div><div class="panel" style="margin-bottom:14px"><div class="panelhead"><h3>اشتراك WAFY</h3><span class="tag" id="businessSubscriptionStatus">جارٍ التحقق...</span></div><div class="settingsgrid"><div><div class="muted">تاريخ بداية الاشتراك</div><b id="businessSubscriptionStart">—</b></div><div><div class="muted">تاريخ انتهاء الاشتراك</div><b id="businessSubscriptionEnd">—</b></div></div><div class="muted" id="businessSubscriptionUpdated" style="margin-top:10px">يتم عرض بيانات الاشتراك المسجلة للنشاط.</div></div><div class="panel" id="businessBranchAdminPanel" style="margin-bottom:14px">
+ <div class="panelhead"><h3>إدارة الفروع والموظفين</h3><span class="tag">إدارة النشاط</span></div>
+ <p class="muted">أضف فروع نشاطك، ثم عيّن مسؤولًا أو موظفًا لكل فرع. العملاء والأرصدة موحدة بين الفروع.</p>
+ <div id="businessBranchAdminContent"></div>
+</div>
+<div class="panel" style="margin-bottom:14px"><div class="panelhead"><h3>دعم منصة WAFY</h3></div><p class="muted">للاستفسارات أو المساعدة الفنية، تواصل مباشرة مع فريق دعم المنصة.</p><a class="primary" id="wafySupportLink" href="https://wa.me/201105816886?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9%20%D8%A8%D8%AE%D8%B5%D9%88%D8%B5%20%D9%85%D9%86%D8%B5%D8%A9%20WAFY" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">تواصل مع دعم المنصة عبر واتساب</a><div class="muted" style="margin-top:8px" dir="ltr">01105816886</div></div><div class="settingsgrid"><div class="panel"><h3>بيانات النشاط</h3><label class="field">اسم النشاط<input id="businessName" value="معمل الشفاء للتحاليل الطبية"></label><button class="primary" id="saveBusiness">حفظ البيانات</button></div><div class="panel"><h3>قواعد النقاط</h3><p class="muted">أضف أكثر من قاعدة لتحديد النقاط المستحقة مقابل قيمة المشتريات المؤهلة.</p><div id="pointRulesList"></div><button class="secondary" type="button" id="addPointRule" style="margin:8px 0 12px">＋ إضافة قاعدة جديدة</button><label class="field">الحد الأدنى للاستبدال<input id="minRedeem" type="number" min="1" value="100"></label><button class="primary" id="saveRules">حفظ القواعد</button></div></div><div class="panel" style="margin-top:14px"><div class="panelhead"><h3>تخصيص تكلفة المكافآت بالنقاط</h3><span class="muted">حدد عدد النقاط المطلوبة لكل مكافأة</span></div><div id="rewardSettings"></div><button class="primary" id="saveRewardRules">حفظ تعديلات المكافآت</button>
 <div style="border-top:1px solid var(--line);margin-top:18px;padding-top:15px"><h4 style="margin:0 0 8px">＋ إنشاء مكافأة جديدة</h4><div class="settingsgrid"><label class="field">اسم المكافأة<input id="newRewardName" placeholder="مثال: خصم 15%"></label><label class="field">النقاط المطلوبة<input id="newRewardCost" type="number" min="1" step="1" placeholder="مثال: 300"></label></div><label class="field">وصف المكافأة أو شروطها<input id="newRewardDesc" placeholder="مثال: على خدمة مؤهلة وفق سياسة المعمل"></label><button class="primary" id="addReward">إضافة المكافأة</button></div>
 <div class="note">يمكنك تعديل اسم ووصف وتكلفة كل مكافأة أو إنشاء مكافأة جديدة. ستظهر المكافآت الجديدة في صفحة المكافآت، وسيتم التحقق من رصيد العميل قبل الاستبدال.</div></div><div class="note">تُزامن بيانات العملاء والنقاط والمكافآت مع Supabase عند نجاح الاتصال. راقب مؤشر حالة السحابة أعلى الصفحة.</div></section>
 </div></main></div>
@@ -293,6 +304,94 @@ function renderBranchCustomerBalance(){
   ?'الرصيد الحالي: '+Number(customer.account.points_balance||0)+' نقطة · رقم البطاقة: '+(customer.account.card_number||'—')
   :'اختر عميلًا لديه حساب ولاء.';
 }
+function branchAdminMarkup(prefix){
+ return '<div class="settingsgrid"><label class="field">اسم الفرع<input id="'+prefix+'BranchName" maxlength="120" placeholder="مثال: فرع المنيب"></label><label class="field">عنوان الفرع<input id="'+prefix+'BranchAddress" maxlength="250" placeholder="العنوان"></label><label class="field">هاتف الفرع<input id="'+prefix+'BranchPhone" maxlength="40" inputmode="tel"></label></div>'+
+ '<button class="primary" type="button" data-branch-action="create" data-prefix="'+prefix+'">＋ إضافة الفرع</button>'+
+ '<div class="muted" id="'+prefix+'BranchStatus" role="status" style="margin:9px 0">جارٍ تحميل الفروع...</div>'+
+ '<div class="tablewrap"><table class="data"><thead><tr><th>الفرع</th><th>العنوان</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'BranchRows"></tbody></table></div>'+
+ '<div class="panel" style="margin-top:14px"><h4>تعيين مسؤول أو موظف لفرع</h4>'+
+ '<label class="field">الفرع<select id="'+prefix+'BranchMemberBranch"></select></label>'+
+ '<div class="settingsgrid"><label class="field">البريد الإلكتروني<input id="'+prefix+'BranchMemberEmail" type="email" autocomplete="email" placeholder="employee@example.com"></label>'+
+ '<label class="field">الدور<select id="'+prefix+'BranchMemberRole"><option value="manager">مسؤول فرع</option><option value="staff">موظف</option></select></label></div>'+
+ '<button class="primary" type="button" data-branch-action="invite" data-prefix="'+prefix+'">إرسال الدعوة وتعيين الصلاحية</button>'+
+ '<div class="muted" id="'+prefix+'BranchMemberStatus" role="status" style="margin-top:9px">اختر الفرع وأدخل البريد الإلكتروني.</div>'+
+ '<div class="tablewrap" style="margin-top:10px"><table class="data"><thead><tr><th>معرّف المستخدم</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'BranchMemberRows"></tbody></table></div></div>';
+}
+async function loadBranchAdminPanel(businessId,prefix){
+ const host=document.getElementById(prefix==='business'?'businessBranchAdminContent':'platformBranchAdminContent');
+ if(!host||!businessId)return;
+ host.innerHTML=branchAdminMarkup(prefix);
+ const status=document.getElementById(prefix+'BranchStatus');
+ status.textContent='جارٍ تحميل الفروع...';
+ try{
+  const {data:branches,error}=await supabaseClient.from('branches')
+   .select('id,business_id,name,address,phone,is_active,created_at')
+   .eq('business_id',businessId).order('created_at',{ascending:true});
+  if(error)throw error;
+  const branchRows=document.getElementById(prefix+'BranchRows');
+  branchRows.innerHTML=(branches||[]).length?branches.map(b=>'<tr><td><b>'+safe(b.name)+'</b></td><td>'+safe(b.address||'—')+'</td><td>'+(b.is_active?'نشط':'موقوف')+'</td><td><button class="secondary" type="button" data-branch-action="toggle" data-prefix="'+prefix+'" data-branch-id="'+safe(b.id)+'" data-active="'+String(!b.is_active)+'">'+(b.is_active?'إيقاف':'تفعيل')+'</button></td></tr>').join(''):'<tr><td colspan="4" class="empty">لا توجد فروع مضافة لهذا النشاط.</td></tr>';
+  const memberBranch=document.getElementById(prefix+'BranchMemberBranch');
+  memberBranch.innerHTML=(branches||[]).filter(b=>b.is_active).map(b=>'<option value="'+safe(b.id)+'">'+safe(b.name)+'</option>').join('')||'<option value="">لا توجد فروع نشطة</option>';
+  status.textContent='عدد الفروع: '+(branches||[]).length;
+  await loadBranchAdminMembers(businessId,prefix,memberBranch.value);
+ }catch(err){status.textContent='تعذر تحميل الفروع: '+(err.message||err);}
+}
+async function loadBranchAdminMembers(businessId,prefix,branchId){
+ const body=document.getElementById(prefix+'BranchMemberRows');if(!body)return;
+ if(!branchId){body.innerHTML='<tr><td colspan="4" class="empty">اختر فرعًا نشطًا.</td></tr>';return;}
+ const {data,error}=await supabaseClient.from('branch_members')
+  .select('branch_id,user_id,role,is_active').eq('business_id',businessId).eq('branch_id',branchId).order('created_at',{ascending:true});
+ if(error){body.innerHTML='<tr><td colspan="4" class="empty">تعذر تحميل الموظفين: '+safe(error.message)+'</td></tr>';return;}
+ body.innerHTML=(data||[]).length?data.map(m=>'<tr><td dir="ltr">'+safe(m.user_id)+'</td><td>'+(m.role==='manager'?'مسؤول فرع':'موظف')+'</td><td>'+(m.is_active?'نشط':'موقوف')+'</td><td><button class="secondary" type="button" data-branch-action="member-toggle" data-prefix="'+prefix+'" data-branch-id="'+safe(m.branch_id)+'" data-user-id="'+safe(m.user_id)+'" data-role="'+safe(m.role)+'" data-active="'+String(!m.is_active)+'">'+(m.is_active?'إيقاف':'إعادة تفعيل')+'</button></td></tr>').join(''):'<tr><td colspan="4" class="empty">لا يوجد موظفون مسجلون لهذا الفرع.</td></tr>';
+}
+async function handleBranchAdminAction(button){
+ const prefix=button.dataset.prefix,businessId=prefix==='business'?cloudBusinessId:document.getElementById('platformBranchBusinessSelect')?.value;
+ if(!businessId)return;
+ const action=button.dataset.branchAction;
+ const status=document.getElementById(prefix+'BranchMemberStatus');
+ button.disabled=true;
+ try{
+  if(action==='create'){
+   const name=document.getElementById(prefix+'BranchName').value.trim();
+   const address=document.getElementById(prefix+'BranchAddress').value.trim();
+   const phone=document.getElementById(prefix+'BranchPhone').value.trim();
+   if(!name)throw new Error('اكتب اسم الفرع أولاً.');
+   const {error}=await supabaseClient.from('branches').insert({business_id:businessId,name,address:address||null,phone:phone||null});
+   if(error)throw error;
+   document.getElementById(prefix+'BranchName').value='';
+   document.getElementById(prefix+'BranchAddress').value='';
+   document.getElementById(prefix+'BranchPhone').value='';
+   await loadBranchAdminPanel(businessId,prefix);
+   return;
+  }
+  if(action==='toggle'){
+   const {error}=await supabaseClient.from('branches').update({is_active:button.dataset.active==='true'}).eq('id',button.dataset.branchId).eq('business_id',businessId);
+   if(error)throw error;
+   await loadBranchAdminPanel(businessId,prefix);return;
+  }
+  if(action==='invite'){
+   const branchId=document.getElementById(prefix+'BranchMemberBranch').value;
+   const email=document.getElementById(prefix+'BranchMemberEmail').value.trim().toLowerCase();
+   const role=document.getElementById(prefix+'BranchMemberRole').value;
+   if(!branchId||!email)throw new Error('اختر فرعًا واكتب البريد الإلكتروني.');
+   const {data,error}=await supabaseClient.functions.invoke('invite-branch-staff',{body:{branch_id:branchId,email,role}});
+   if(error)throw error;if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم تعيين الموظف.');
+   status.textContent=data.invitation_sent?'تم إرسال الدعوة وتعيين الدور.':'تم ربط الحساب الموجود بالفرع.';
+   document.getElementById(prefix+'BranchMemberEmail').value='';
+   await loadBranchAdminMembers(businessId,prefix,branchId);return;
+  }
+  if(action==='member-toggle'){
+   const {data,error}=await supabaseClient.rpc('wafy_manage_branch_member',{
+    p_branch_id:button.dataset.branchId,p_user_id:button.dataset.userId,
+    p_role:button.dataset.role,p_is_active:button.dataset.active==='true'
+   });
+   if(error)throw error;if(!data?.success)throw new Error('لم يؤكد الخادم تعديل حالة الموظف.');
+   await loadBranchAdminMembers(businessId,prefix,button.dataset.branchId);
+   status.textContent='تم تحديث حالة عضوية الموظف.';
+  }
+ }catch(err){if(status)status.textContent='تعذر تنفيذ الإجراء: '+(err.message||err);else alert('تعذر تنفيذ الإجراء: '+(err.message||err));}
+ finally{button.disabled=false;}
+}
 function isBranchInviteLink(){
  const hash=new URLSearchParams(window.location.hash.replace(/^#/,''));return hash.get('type')==='invite';
 }
@@ -364,7 +463,7 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
   currentRole='business_owner';cloudBusinessId=membership.data[0].business_id;authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';app.classList.remove('platform-admin-mode');document.querySelector('.mobile-nav').classList.remove('platform-admin-mode');
   document.querySelectorAll('[data-page="admins"]').forEach(x=>x.style.display='none');
   const businessResult=await supabaseClient.from('businesses').select('name').eq('id',cloudBusinessId).maybeSingle();const businessDisplayName=businessResult.data?.name||state.business||'إدارة المعمل';state.business=businessDisplayName;document.querySelectorAll('[data-page="dashboard"]').forEach(x=>{x.innerHTML=x.closest('.mobile-nav')?'<span>⌂</span><span>الرئيسية</span>':safe(businessDisplayName)});$('topTitle').textContent=businessDisplayName;document.querySelector('#page-dashboard .welcome h1').textContent=businessDisplayName;document.querySelector('.topbar .sub').textContent='إدارة برنامج الولاء لنشاطك';document.querySelector('#page-dashboard .welcome p').textContent='إدارة العملاء والنقاط والمكافآت الخاصة بنشاطك.';
-  await addLogoutButton();if(typeof initCloudData==='function')initCloudData();return;
+  await addLogoutButton();if(typeof initCloudData==='function')initCloudData();setTimeout(()=>loadBranchAdminPanel(cloudBusinessId,'business'),250);return;
  }
  if(requestedMode==='business_owner'){
   await supabaseClient.auth.signOut();currentRole=null;authGate.style.display='grid';app.style.display='';showAuthError('هذا الحساب لا يملك صلاحية صاحب المعمل أو لا توجد له مشاركة نشطة.');return;
@@ -441,6 +540,17 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  finally{button.disabled=false;button.textContent='تفعيل الحساب';}
 });
 document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
+document.getElementById('platformBranchBusinessSelect')?.addEventListener('change',e=>loadBranchAdminPanel(e.target.value,'platform'));
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-branch-action]');
+ if(button)handleBranchAdminAction(button);
+});
+document.getElementById('businessBranchAdminPanel')?.addEventListener('change',e=>{
+ if(e.target.id==='businessBranchMemberBranch')loadBranchAdminMembers(cloudBusinessId,'business',e.target.value);
+});
+document.getElementById('platformBranchAdminContent')?.addEventListener('change',e=>{
+ if(e.target.id==='platformBranchMemberBranch')loadBranchAdminMembers(document.getElementById('platformBranchBusinessSelect').value,'platform',e.target.value);
+});
 document.getElementById('branchCustomerSelector').addEventListener('change',renderBranchCustomerBalance);
 document.getElementById('branchCustomerForm').addEventListener('submit',async e=>{
  e.preventDefault();const b=document.getElementById('branchCustomerSubmit'),msg=document.getElementById('branchCustomerMessage');
@@ -842,6 +952,13 @@ async function loadPlatformData(){
  platformExportSnapshot={businesses,members,subscriptions:subs.map(x=>({...x,business:byId.get(x.business_id)||{}})),payments:paymentStats.error?[]:(paymentStats.data||[]).map(x=>({...x,businessName:byId.get(x.business_id)?.name||x.business_id}))};
  const exportStatus=$('platformExportStatus');if(exportStatus)exportStatus.textContent='البيانات الجاهزة للتصدير: '+businesses.length+' نشاط، '+members.length+' مشارك، '+subs.length+' اشتراك، '+(paymentStats.error?0:(paymentStats.data||[]).length)+' طلب دفع.';
 
+ const branchBusinessSelect=$('platformBranchBusinessSelect');
+ if(branchBusinessSelect){
+  const prior=branchBusinessSelect.value;
+  branchBusinessSelect.innerHTML=businesses.map(b=>'<option value="'+safe(b.id)+'">'+safe(b.name)+'</option>').join('');
+  branchBusinessSelect.value=businesses.some(b=>b.id===prior)?prior:(businesses.some(b=>b.id==='c900c90b-a3b1-40c2-8ddc-a4add4ece19f')?'c900c90b-a3b1-40c2-8ddc-a4add4ece19f':(businesses[0]?.id||''));
+  if(branchBusinessSelect.value)await loadBranchAdminPanel(branchBusinessSelect.value,'platform');
+ }
  const activeBusinesses=businesses.filter(x=>x.status==='active').length;
  const suspendedBusinesses=businesses.filter(x=>x.status==='suspended').length;
  const activeMembers=members.filter(x=>x.is_active).length;
