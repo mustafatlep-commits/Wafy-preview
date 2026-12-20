@@ -247,10 +247,11 @@ Deno.serve(async (req: Request) => {
         // Keep the authorized assignment: an email provider/network error can
         // be ambiguous, and the invite may have been delivered despite the error.
         // A retry safely issues a fresh invite to the same unconfirmed account.
-        return json(502, {
-          error: "Branch assignment is ready, but email delivery could not be confirmed. Retry the invitation; if the first message arrived, its link can still be used.",
+        return json(200, {
+          success: true,
           invitation_sent: "unknown",
           assignment_ready: true,
+          warning: "تم تعيين الموظف للفرع، لكن تعذر تأكيد وصول رسالة الدعوة. راجع إعدادات البريد ثم أعد المحاولة عند الحاجة.",
         }, origin);
       }
     }
