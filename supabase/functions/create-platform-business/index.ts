@@ -88,7 +88,7 @@ Deno.serve(async (req: Request) => {
     let needsInvitation = !targetUser?.confirmed;
     if (!targetUser) {
       const { data, error } = await adminClient.auth.admin.createUser({
-        email,
+        email: ownerEmail,
         email_confirm: false,
         user_metadata: { wafy_invitation: "business_owner" },
       });
