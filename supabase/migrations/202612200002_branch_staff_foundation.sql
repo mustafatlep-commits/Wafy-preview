@@ -236,9 +236,8 @@ BEGIN
     SELECT 1 FROM public.business_members target
     WHERE target.business_id = v_business_id
       AND target.user_id = p_user_id
-      AND target.is_active = true
   ) THEN
-    RAISE EXCEPTION 'هذا المستخدم لديه عضوية عامة في النشاط؛ لا تضفه كموظف فرع';
+    RAISE EXCEPTION 'هذا المستخدم لديه سجل عضوية عامة في النشاط؛ لا تضفه كموظف فرع';
   END IF;
 
   SELECT bm.role INTO v_existing_role
@@ -361,8 +360,10 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required';
   END IF;
-  IF p_points IS NULL OR p_points = 0 OR p_points = -2147483648 THEN
-    RAISE EXCEPTION 'Points adjustment must be a valid non-zero integer';
+  -- This branch operation is for earning points only. Any deduction or
+  -- manual adjustment must use a separately authorized business-admin flow.
+  IF p_points IS NULL OR p_points <= 0 THEN
+    RAISE EXCEPTION 'Points to add must be a positive integer';
   END IF;
   IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
     RAISE EXCEPTION 'Not authorized for this branch';
@@ -638,19 +639,31 @@ USING (
   )
   OR public.wafy_is_assigned_branch(business_id, id)
 );
-CREATE POLICY branches_manage
+-- Branch creation and updates are restricted to business owners/admins
+-- (and platform admins through has_business_role). There is deliberately
+-- no DELETE policy: branches are deactivated, never physically deleted here.
+CREATE POLICY branches_insert
 ON public.branches
-FOR ALL TO authenticated
+FOR INSERT TO authenticated
+WITH CHECK (
+  public.has_business_role(
+    business_id,
+    ARRAY['owner','admin']::text[]
+  )
+);
+CREATE POLICY branches_update
+ON public.branches
+FOR UPDATE TO authenticated
 USING (
   public.has_business_role(
     business_id,
-    ARRAY['owner','admin','manager']::text[]
+    ARRAY['owner','admin']::text[]
   )
 )
 WITH CHECK (
   public.has_business_role(
     business_id,
-    ARRAY['owner','admin','manager']::text[]
+    ARRAY['owner','admin']::text[]
   )
 );
 
