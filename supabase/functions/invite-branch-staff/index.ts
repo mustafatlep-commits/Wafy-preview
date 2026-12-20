@@ -155,7 +155,6 @@ Deno.serve(async (req: Request) => {
         .select("id")
         .eq("business_id", branch.business_id)
         .eq("user_id", targetUser.id)
-        .eq("is_active", true)
         .maybeSingle();
       if (existingMembershipError) {
         return json(500, { error: "Could not verify the invited account's business access" }, origin);
