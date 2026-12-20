@@ -49,6 +49,25 @@ Deno.serve(async (req: Request) => {
   // Fail closed before creating an Auth user or changing membership if the
   // callback URL is not the one application origin/path this function serves.
   let inviteBaseUrl: URL;
+    let createdPendingUserId: string | null = null;
+    const cleanupCreatedPendingUser = async () => {
+      if (!createdPendingUserId) return;
+      const pendingId = createdPendingUserId;
+      const { error } = await adminClient.auth.admin.deleteUser(pendingId);
+      if (!error) createdPendingUserId = null;
+    };
+    const consumeInviteLimit = async (scope: string, subject: string, limit: number) => {
+      const { data, error } = await adminClient.rpc("wafy_consume_invitation_rate_limit", {
+        p_scope: scope,
+        p_subject: subject,
+        p_limit: limit,
+        p_window_seconds: 3600,
+      });
+      if (error) throw new Error("Invitation rate-limit service is unavailable");
+      return data === true;
+    };
+
+
   try {
     inviteBaseUrl = new URL(appUrl);
   } catch (_error) {
@@ -87,24 +106,6 @@ Deno.serve(async (req: Request) => {
       return json(401, { error: "Invalid or expired session" }, origin);
     }
 
-
-    let createdPendingUserId: string | null = null;
-    const cleanupCreatedPendingUser = async () => {
-      if (!createdPendingUserId) return;
-      const pendingId = createdPendingUserId;
-      const { error } = await adminClient.auth.admin.deleteUser(pendingId);
-      if (!error) createdPendingUserId = null;
-    };
-    const consumeInviteLimit = async (scope: string, subject: string, limit: number) => {
-      const { data, error } = await adminClient.rpc("wafy_consume_invitation_rate_limit", {
-        p_scope: scope,
-        p_subject: subject,
-        p_limit: limit,
-        p_window_seconds: 3600,
-      });
-      if (error) throw new Error("Invitation rate-limit service is unavailable");
-      return data === true;
-    };
 
     const payload = await req.json();
     const branchId = typeof payload?.branch_id === "string" ? payload.branch_id : "";
