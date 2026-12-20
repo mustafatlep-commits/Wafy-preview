@@ -979,7 +979,7 @@ DECLARE
   v_new_balance integer;
   v_remaining numeric(14,2);
   v_units numeric;
-  v_points bigint := 0;
+  v_points numeric := 0;
   v_rule record;
   v_description text;
 BEGIN
@@ -1013,7 +1013,10 @@ BEGIN
   LOOP
     v_units := pg_catalog.floor(v_remaining / v_rule.amount);
     IF v_units > 0 THEN
-      v_points := v_points + v_units::bigint * v_rule.points::bigint;
+      v_points := v_points + (v_units * v_rule.points);
+      IF v_points > 2147483647 THEN
+        RAISE EXCEPTION 'Calculated points exceed the allowed balance limit';
+      END IF;
       v_remaining := pg_catalog.round(v_remaining - (v_units * v_rule.amount), 2);
     END IF;
   END LOOP;
