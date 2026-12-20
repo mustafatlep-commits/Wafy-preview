@@ -452,7 +452,7 @@ async function loadOwnerTrialAlert(){
 }
 async function initCloudData(){
  if(!supabaseClient)return;const {data:{session}}=await supabaseClient.auth.getSession();if(!session)return;
- try{await ensureCloudBusiness();activateBusinessStore(cloudBusinessId);await loadCloudState();await loadBusinessPointRules();if(currentRole==='business_owner'){await loadOwnerTrialAlert();await loadOwnerPaymentPanel();}}
+ try{await ensureCloudBusiness();activateBusinessStore(cloudBusinessId);const businessInfo=await supabaseClient.from('businesses').select('name').eq('id',cloudBusinessId).maybeSingle();if(businessInfo.error)throw businessInfo.error;if(businessInfo.data?.name){state.business=businessInfo.data.name;state.businessProfile={...state.businessProfile,name:businessInfo.data.name};localStorage.setItem(STORE,JSON.stringify(state));}await loadCloudState();await loadBusinessPointRules();if(currentRole==='business_owner'){await loadOwnerTrialAlert();await loadOwnerPaymentPanel();}}
  catch(e){setCloudStatus('لم يكتمل الربط: '+(e.message||String(e))+' — لم نحذف بيانات هذا الجهاز.',false)}
 }
 
