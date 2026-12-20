@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
 
     // The database RPC rejects targets who already have an active
     // business-wide membership, so branch-only access cannot widen.
-    let targetUser: { id: string; email?: string } | null = null;
+    let targetUser: { id: string; email?: string; email_confirmed_at?: string | null } | null = null;
     let userListComplete = false;
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await adminClient.auth.admin.listUsers({
@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
       }
       const match = data.users.find((u) => (u.email ?? "").toLowerCase() === email);
       if (match) {
-        targetUser = { id: match.id, email: match.email ?? undefined };
+        targetUser = { id: match.id, email: match.email ?? undefined, email_confirmed_at: match.email_confirmed_at ?? null };
         break;
       }
       if (data.users.length < 1000) {
@@ -150,6 +150,18 @@ Deno.serve(async (req: Request) => {
     }
 
     if (targetUser) {
+      // Do not silently attach an unconfirmed/pending Auth account. Such a user
+      // may still be waiting for an earlier invitation and cannot reliably sign in.
+      // They must complete that email verification first, then be assigned as an
+      // existing account on a subsequent attempt.
+      if (!targetUser.email_confirmed_at) {
+        return json(409, {
+          error: "This email already has an Auth account, but its email is not confirmed. Ask the user to complete the existing Supabase invitation/verification email before assigning branch access.",
+          existing_account: true,
+          email_confirmed: false,
+        }, origin);
+      }
+
       const { data: existingBusinessMembership, error: existingMembershipError } = await adminClient
         .from("business_members")
         .select("id")
