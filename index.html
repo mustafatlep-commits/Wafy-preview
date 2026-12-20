@@ -838,21 +838,24 @@ async function shareCustomerCard(){
   const bg=ctx.createLinearGradient(0,0,1000,600);bg.addColorStop(0,'#073b67');bg.addColorStop(.62,'#0879c9');bg.addColorStop(1,'#12b9b2');
   ctx.fillStyle=bg;ctx.fillRect(0,0,1000,600);
   ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.arc(940,45,230,0,Math.PI*2);ctx.fill();
+  const registeredAt=formatDateOnly(c.created);
+  const businessName=(state.businessProfile&&state.businessProfile.name)||state.business||'';
   ctx.fillStyle='#d1edf6';ctx.font='bold 30px Tahoma,Arial';ctx.textAlign='left';ctx.direction='ltr';ctx.fillText('WAFY · LOYALTY MEMBER',55,75);
-  ctx.fillStyle='#ffffff';ctx.font='bold 54px Tahoma,Arial';ctx.textAlign='right';ctx.direction='rtl';ctx.fillText(c.name,925,220,{});
-  ctx.fillStyle='#d1edf6';ctx.font='28px Tahoma,Arial';ctx.fillText('رقم العضوية: '+c.id,925,285);
-  ctx.fillStyle='#ffffff';ctx.font='bold 58px Tahoma,Arial';ctx.fillText(Number(c.points||0).toLocaleString('en-US')+' نقطة',925,405);
-  ctx.fillStyle='#d1edf6';ctx.font='26px Tahoma,Arial';ctx.fillText('رصيد النقاط',925,455);
+  ctx.fillStyle='#d1edf6';ctx.font='26px Tahoma,Arial';ctx.textAlign='right';ctx.direction='rtl';ctx.fillText(businessName,925,105,500);
+  ctx.fillStyle='#ffffff';ctx.font='25px Tahoma,Arial';ctx.fillText('اسم العميل',925,195);
+  ctx.font='bold 54px Tahoma,Arial';ctx.fillText(c.name,925,265,520);
+  ctx.fillStyle='#d1edf6';ctx.font='28px Tahoma,Arial';ctx.fillText('رقم العضوية: '+c.id,925,345,520);
+  ctx.fillText('تاريخ التسجيل: '+registeredAt,925,415,520);
   ctx.fillStyle='#ffffff';ctx.fillRect(65,155,315,315);
   if(qr.tagName.toLowerCase()==='img'){
    if(!qr.complete) await new Promise((resolve,reject)=>{qr.onload=resolve;qr.onerror=reject;});
    ctx.drawImage(qr,85,175,275,275);
   }else ctx.drawImage(qr,85,175,275,275);
-  ctx.fillStyle='#d1edf6';ctx.font='22px Tahoma,Arial';ctx.textAlign='left';ctx.direction='ltr';ctx.fillText('امسح الكود للتحقق من العضوية والرصيد',55,545);
+  ctx.fillStyle='#d1edf6';ctx.font='22px Tahoma,Arial';ctx.textAlign='left';ctx.direction='ltr';ctx.fillText('امسح الكود للتحقق من العضوية',55,545);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('تعذر إنشاء صورة البطاقة.');
   const file=new File([blob],'WAFY-card.png',{type:'image/png'});
-  const message='بطاقة عضويتك في WAFY\nالاسم: '+c.name+'\nرقم العضوية: '+c.id+'\nرصيد النقاط: '+Number(c.points||0);
+  const message='بطاقة عضويتك في WAFY\nالاسم: '+c.name+'\nرقم العضوية: '+c.id+'\nتاريخ التسجيل: '+registeredAt;
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
    await navigator.share({files:[file],title:'بطاقة WAFY',text:message});
   }else{
