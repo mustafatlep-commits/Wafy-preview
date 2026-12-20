@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
 
     // Resolve the account without sending mail yet. Creating an unconfirmed Auth
     // user does not send an email; branch membership is committed before invitation.
-    let targetUser: { id: string; email?: string; email_confirmed_at?: string | null } | null = null;
+    let targetUser: { id: string; email?: string; email_confirmed_at?: string | null; phone_confirmed_at?: string | null; confirmed_at?: string | null } | null = null;
     let userListComplete = false;
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await adminClient.auth.admin.listUsers({
@@ -162,6 +162,8 @@ Deno.serve(async (req: Request) => {
           id: match.id,
           email: match.email ?? undefined,
           email_confirmed_at: match.email_confirmed_at ?? null,
+          phone_confirmed_at: match.phone_confirmed_at ?? null,
+          confirmed_at: match.confirmed_at ?? null,
         };
         break;
       }
@@ -177,7 +179,7 @@ Deno.serve(async (req: Request) => {
     // Never attach an already-confirmed account silently. The account owner
     // must explicitly accept a branch invitation in a future verified flow.
     // Until that acceptance flow exists, fail closed and leave membership untouched.
-    if (targetUser?.email_confirmed_at) {
+    if (targetUser && (targetUser.confirmed_at || targetUser.email_confirmed_at || targetUser.phone_confirmed_at)) {
       return json(409, {
         error: "This email already has an active WAFY account. The account owner must accept a branch invitation before access can be granted.",
         invitation_sent: false,
@@ -200,6 +202,8 @@ Deno.serve(async (req: Request) => {
         id: created.user.id,
         email: created.user.email ?? email,
         email_confirmed_at: created.user.email_confirmed_at ?? null,
+        phone_confirmed_at: created.user.phone_confirmed_at ?? null,
+        confirmed_at: created.user.confirmed_at ?? null,
       };
       invitationNeeded = true;
     }
