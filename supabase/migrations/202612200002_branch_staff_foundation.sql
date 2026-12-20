@@ -21,9 +21,9 @@ FROM PUBLIC, anon, authenticated;
 REVOKE DELETE ON TABLE public.branches FROM PUBLIC, anon, authenticated;
 
 -- Branch-only manager/staff access must not remain in business_members,
--- whose existing RLS policies grant business-wide access. Stop before any DDL
+-- whose existing RLS policies grant business-wide access. Abort this transaction
 -- if legacy rows still need an explicit branch assignment and conversion.
-DO $
+DO $wafy_preflight$
 DECLARE
   v_legacy_count bigint;
 BEGIN
@@ -37,7 +37,7 @@ BEGIN
       v_legacy_count;
   END IF;
 END;
-$;
+$wafy_preflight$;
 
 -- The composite unique key already exists in production as branches_id_business_id_key.
 -- Do not create a duplicate constraint.
@@ -790,7 +790,7 @@ GRANT EXECUTE ON FUNCTION public.wafy_branch_create_customer(uuid, uuid, text, t
 -- Remove every pre-existing branches policy before installing the intended
 -- least-privilege set. PostgreSQL combines permissive policies with OR, so
 -- leaving an unknown legacy policy could silently broaden branch visibility.
-DO $
+DO $wafy_policy$
 DECLARE
   v_policy record;
 BEGIN
@@ -803,7 +803,7 @@ BEGIN
     EXECUTE pg_catalog.format('DROP POLICY %I ON public.branches', v_policy.policyname);
   END LOOP;
 END;
-$;
+$wafy_policy$;
 
 CREATE POLICY branches_read
 ON public.branches
