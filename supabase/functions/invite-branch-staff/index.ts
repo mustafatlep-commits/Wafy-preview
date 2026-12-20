@@ -176,17 +176,11 @@ Deno.serve(async (req: Request) => {
       return json(503, { error: "Could not safely complete the account lookup; try again later" }, origin);
     }
 
-    // Never attach an already-confirmed account silently. The account owner
-    // must explicitly accept a branch invitation in a future verified flow.
-    // Until that acceptance flow exists, fail closed and leave membership untouched.
-    if (targetUser && (targetUser.confirmed_at || targetUser.email_confirmed_at || targetUser.phone_confirmed_at)) {
-      return json(409, {
-        error: "This email already has an active WAFY account. The account owner must accept a branch invitation before access can be granted.",
-        invitation_sent: false,
-      }, origin);
-    }
-
-    let invitationNeeded = true;
+    const targetIsConfirmed = Boolean(
+      targetUser &&
+      (targetUser.confirmed_at || targetUser.email_confirmed_at || targetUser.phone_confirmed_at)
+    );
+    let invitationNeeded = !targetIsConfirmed;
     if (!targetUser) {
       const { data: created, error: createError } = await adminClient.auth.admin.createUser({
         email,
@@ -219,6 +213,33 @@ Deno.serve(async (req: Request) => {
     }
     if (existingBusinessMembership) {
       return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff" }, origin);
+    }
+
+    const { data: existingBusinessBranchMembership, error: existingBusinessBranchMembershipError } = await adminClient
+      .from("branch_members")
+      .select("branch_id")
+      .eq("business_id", branch.business_id)
+      .eq("user_id", targetUser.id)
+      .limit(1)
+      .maybeSingle();
+    if (existingBusinessBranchMembershipError) {
+      return json(500, { error: "Could not verify the invited account's existing branch access" }, origin);
+    }
+
+    // A confirmed account may be assigned to another branch only if it is
+    // already a branch member of this same business. This preserves the
+    // one-account/multiple-branches model without silently enrolling strangers.
+    if (targetIsConfirmed && !existingBusinessBranchMembership) {
+      return json(409, {
+        error: "This email already has an active WAFY account but is not a member of this business. The account owner must accept a branch invitation before access can be granted.",
+        invitation_sent: false,
+      }, origin);
+    }
+    if (targetIsConfirmed && isBranchManager && !isPlatformAdmin && !isBusinessAdmin) {
+      return json(403, {
+        error: "Only the business owner or platform admin can assign an existing business employee to an additional branch.",
+        invitation_sent: false,
+      }, origin);
     }
 
     const { data: previousMembership, error: previousMembershipError } = await adminClient
