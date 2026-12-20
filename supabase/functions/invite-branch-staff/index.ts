@@ -149,6 +149,22 @@ Deno.serve(async (req: Request) => {
       return json(503, { error: "Could not safely complete the account lookup; try again later" }, origin);
     }
 
+    if (targetUser) {
+      const { data: existingBusinessMembership, error: existingMembershipError } = await adminClient
+        .from("business_members")
+        .select("id")
+        .eq("business_id", branch.business_id)
+        .eq("user_id", targetUser.id)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (existingMembershipError) {
+        return json(500, { error: "Could not verify the invited account's business access" }, origin);
+      }
+      if (existingBusinessMembership) {
+        return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff" }, origin);
+      }
+    }
+
     let invitationSent = false;
     if (!targetUser) {
       const { data: inviteData, error: inviteError } = await adminClient.auth.admin
