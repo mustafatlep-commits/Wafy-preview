@@ -179,7 +179,7 @@
 (()=>{'use strict';
 const SUPABASE_URL='https://ivgfjxrjiqfhblnwjihr.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_kAmJEdrkHA84PXZ2on1O0A_Iaf7JvA8';
-let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':'super_admin';
+let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':(localStorage.getItem('wafy_staff_login_mode')==='branch_staff'?'branch_staff':'super_admin');
 const authGate=document.getElementById('authGate');
 let landingLoginRequested=false;
 const authError=document.getElementById('authError');
