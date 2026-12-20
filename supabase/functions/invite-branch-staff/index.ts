@@ -123,8 +123,8 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Branch managers can invite staff only" }, origin);
     }
 
-    // The database RPC rejects targets who already have an active
-    // business-wide membership, so branch-only access cannot widen.
+    // Resolve the account without sending mail yet. Creating an unconfirmed Auth
+    // user does not send an email; branch membership is committed before invitation.
     let targetUser: { id: string; email?: string; email_confirmed_at?: string | null } | null = null;
     let userListComplete = false;
     for (let page = 1; page <= 20; page++) {
@@ -137,7 +137,11 @@ Deno.serve(async (req: Request) => {
       }
       const match = data.users.find((u) => (u.email ?? "").toLowerCase() === email);
       if (match) {
-        targetUser = { id: match.id, email: match.email ?? undefined, email_confirmed_at: match.email_confirmed_at ?? null };
+        targetUser = {
+          id: match.id,
+          email: match.email ?? undefined,
+          email_confirmed_at: match.email_confirmed_at ?? null,
+        };
         break;
       }
       if (data.users.length < 1000) {
@@ -149,44 +153,56 @@ Deno.serve(async (req: Request) => {
       return json(503, { error: "Could not safely complete the account lookup; try again later" }, origin);
     }
 
-    if (targetUser) {
-      // Do not silently attach an unconfirmed/pending Auth account. Such a user
-      // may still be waiting for an earlier invitation and cannot reliably sign in.
-      // They must complete that email verification first, then be assigned as an
-      // existing account on a subsequent attempt.
-      if (!targetUser.email_confirmed_at) {
+    let invitationNeeded = !targetUser || !targetUser.email_confirmed_at;
+    if (!targetUser) {
+      const { data: created, error: createError } = await adminClient.auth.admin.createUser({
+        email,
+        email_confirm: false,
+        user_metadata: { wafy_invitation: "branch_staff" },
+      });
+      if (createError || !created.user) {
         return json(409, {
-          error: "This email already has an Auth account, but its email is not confirmed. Ask the user to complete the existing Supabase invitation/verification email before assigning branch access.",
-          existing_account: true,
-          email_confirmed: false,
+          error: "Could not prepare the invited account. Retry the invitation; no email was sent.",
         }, origin);
       }
-
-      const { data: existingBusinessMembership, error: existingMembershipError } = await adminClient
-        .from("business_members")
-        .select("id")
-        .eq("business_id", branch.business_id)
-        .eq("user_id", targetUser.id)
-        .maybeSingle();
-      if (existingMembershipError) {
-        return json(500, { error: "Could not verify the invited account's business access" }, origin);
-      }
-      if (existingBusinessMembership) {
-        return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff" }, origin);
-      }
+      targetUser = {
+        id: created.user.id,
+        email: created.user.email ?? email,
+        email_confirmed_at: created.user.email_confirmed_at ?? null,
+      };
+      invitationNeeded = true;
     }
 
-    let invitationSent = false;
-    if (!targetUser) {
-      const { data: inviteData, error: inviteError } = await adminClient.auth.admin
-        .inviteUserByEmail(email, { redirectTo: appUrl });
-      if (inviteError || !inviteData.user) {
-        return json(400, { error: inviteError?.message ?? "Invitation could not be created" }, origin);
-      }
-      targetUser = { id: inviteData.user.id, email: inviteData.user.email ?? email };
-      invitationSent = true;
+    const { data: existingBusinessMembership, error: existingMembershipError } = await adminClient
+      .from("business_members")
+      .select("id")
+      .eq("business_id", branch.business_id)
+      .eq("user_id", targetUser.id)
+      .maybeSingle();
+    if (existingMembershipError) {
+      return json(500, { error: "Could not verify the invited account's business access" }, origin);
+    }
+    if (existingBusinessMembership) {
+      return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff" }, origin);
     }
 
+    const { data: previousMembership, error: previousMembershipError } = await adminClient
+      .from("branch_members")
+      .select("role,is_active")
+      .eq("business_id", branch.business_id)
+      .eq("branch_id", branchId)
+      .eq("user_id", targetUser.id)
+      .maybeSingle();
+    if (previousMembershipError) {
+      return json(500, { error: "Could not inspect the account's existing branch assignment" }, origin);
+    }
+    if (isBranchManager && !isPlatformAdmin && !isBusinessAdmin &&
+      previousMembership?.role === "manager") {
+      return json(403, { error: "Branch managers cannot modify another branch manager" }, origin);
+    }
+
+    // First commit the exact branch assignment. Only after it succeeds do we
+    // ask Supabase Auth to send the invitation email.
     const { data: rpcData, error: rpcError } = await callerClient.rpc(
       "wafy_manage_branch_member",
       {
@@ -197,19 +213,58 @@ Deno.serve(async (req: Request) => {
       },
     );
 
-    if (rpcError) {
+    if (rpcError || !rpcData?.success) {
       return json(409, {
-        error: invitationSent
-          ? "Invitation email was sent, but branch assignment did not complete. Do not send another invitation; review the branch membership setup."
-          : "The account could not be assigned to this branch.",
-        invitation_sent: invitationSent,
+        error: "The account could not be assigned to this branch. No invitation email was sent.",
+        invitation_sent: false,
       }, origin);
+    }
+
+    if (invitationNeeded) {
+      let redirectTo: string;
+      try {
+        const inviteUrl = new URL(appUrl);
+        inviteUrl.searchParams.set("wafy_flow", "branch_invite");
+        redirectTo = inviteUrl.toString();
+      } catch (_error) {
+        // Roll back the assignment if the configured callback URL is invalid.
+        await adminClient.from("branch_members")
+          .update(previousMembership
+            ? { role: previousMembership.role, is_active: previousMembership.is_active }
+            : { is_active: false })
+          .eq("business_id", branch.business_id)
+          .eq("branch_id", branchId)
+          .eq("user_id", targetUser.id);
+        return json(500, { error: "The invitation redirect URL is invalid; no email was sent." }, origin);
+      }
+
+      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+        redirectTo,
+      });
+
+      if (inviteError) {
+        const rollback = await adminClient.from("branch_members")
+          .update(previousMembership
+            ? { role: previousMembership.role, is_active: previousMembership.is_active }
+            : { is_active: false })
+          .eq("business_id", branch.business_id)
+          .eq("branch_id", branchId)
+          .eq("user_id", targetUser.id);
+
+        return json(rollback.error ? 500 : 502, {
+          error: rollback.error
+            ? "Invitation delivery failed and branch assignment rollback also failed. An administrator must review this membership."
+            : "Invitation email could not be sent. The previous branch assignment was restored; retry after checking email delivery settings.",
+          invitation_sent: false,
+          assignment_rolled_back: !rollback.error,
+        }, origin);
+      }
     }
 
     return json(200, {
       success: true,
-      invitation_sent: invitationSent,
-      existing_account: !invitationSent,
+      invitation_sent: invitationNeeded,
+      existing_account: Boolean(targetUser),
       membership: rpcData,
     }, origin);
   } catch (_error) {
