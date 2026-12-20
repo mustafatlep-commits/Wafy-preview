@@ -341,9 +341,9 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  if(password!==confirm){message.textContent='كلمتا المرور غير متطابقتين.';return;}
  button.disabled=true;button.textContent='جارٍ تفعيل الحساب...';
  try{
+  staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');
   const {data,error}=await supabaseClient.auth.updateUser({password});
   if(error)throw error;
-  staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');
   window.history.replaceState({},document.title,window.location.pathname+window.location.search);
   message.textContent='تم إعداد كلمة المرور. جارٍ التحقق من عضوية الفرع...';
   await verifyOwner(data?.user?{user:data.user}: (await supabaseClient.auth.getSession()).data.session,'branch_staff');
