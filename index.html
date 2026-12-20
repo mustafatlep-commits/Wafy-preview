@@ -139,6 +139,12 @@
     </form>
     <div id="branchStaffInviteResult" class="auth-cloud-status" role="status" aria-live="polite"></div>
    </div>
+   <div id="branchManagerReports" class="panel" style="display:none;margin-top:14px">
+    <h3>حركات الفرع الأخيرة</h3>
+    <div id="branchManagerTransactions" class="auth-cloud-status">جارٍ تحميل الحركات...</div>
+    <h3 style="margin-top:14px">استبدالات الفرع</h3>
+    <div id="branchManagerRedemptions" class="auth-cloud-status">جارٍ تحميل الاستبدالات...</div>
+   </div>
    <div id="branchOperationsPanel" style="display:none;margin-top:16px">
     <div class="panel">
      <h3>إضافة عميل</h3>
@@ -241,6 +247,23 @@ async function loadBranchWorkspaceData(branch){
  const panel=document.getElementById('branchOperationsPanel');
  panel.style.display='block';
  document.getElementById('branchCustomerMessage').textContent='جارٍ تحميل العملاء...';
+ const isManager=branch.role==='manager';
+ document.getElementById('branchManagerReports').style.display=isManager?'block':'none';
+ const reportQueries=isManager?await Promise.all([
+  supabaseClient.from('point_transactions').select('id,points,transaction_type,description,created_at').eq('business_id',branch.business_id).eq('branch_id',branch.id).order('created_at',{ascending:false}).limit(10),
+  supabaseClient.from('reward_redemptions').select('id,status,points_spent,created_at').eq('business_id',branch.business_id).eq('branch_id',branch.id).order('created_at',{ascending:false}).limit(10)
+ ]):null;
+ if(isManager){
+  const [transactionsResult,redemptionsResult]=reportQueries;
+  if(transactionsResult.error)throw transactionsResult.error;
+  if(redemptionsResult.error)throw redemptionsResult.error;
+  document.getElementById('branchManagerTransactions').innerHTML=(transactionsResult.data||[]).length
+   ?transactionsResult.data.map(t=>'<div style="padding:7px 0;border-bottom:1px solid #e5edf4">'+safe(t.description||t.transaction_type)+' · '+Number(t.points)+' نقطة · '+safe(new Date(t.created_at).toLocaleString('ar-EG'))+'</div>').join('')
+   :'لا توجد حركات مسجلة لهذا الفرع.';
+  document.getElementById('branchManagerRedemptions').innerHTML=(redemptionsResult.data||[]).length
+   ?redemptionsResult.data.map(r=>'<div style="padding:7px 0;border-bottom:1px solid #e5edf4">'+safe(r.status)+' · '+Number(r.points_spent||0)+' نقطة · '+safe(new Date(r.created_at).toLocaleString('ar-EG'))+'</div>').join('')
+   :'لا توجد عمليات استبدال لهذا الفرع.';
+ }
  const [customersResult,accountsResult,rewardsResult]=await Promise.all([
   supabaseClient.from('customers').select('id,full_name,phone,email').eq('business_id',branch.business_id).order('created_at',{ascending:false}),
   supabaseClient.from('loyalty_accounts').select('id,customer_id,points_balance,card_number').eq('business_id',branch.business_id),
