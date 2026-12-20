@@ -238,12 +238,27 @@ document.getElementById('customerModeBtn').addEventListener('click',()=>{documen
 document.getElementById('backToStaffLogin').addEventListener('click',()=>{document.getElementById('authForm').style.display='block';document.getElementById('customerOtpBox').style.display='none';document.getElementById('customerModeBtn').style.display='block';staffLoginMode='super_admin';document.getElementById('platformLoginMode').className='primary';document.getElementById('businessLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المنصة'});
 document.getElementById('sendCustomerOtp').addEventListener('click',async()=>{const email=document.getElementById('customerEmail').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showAuthError('اكتب بريدًا إلكترونيًا صحيحًا.');return}if(!supabaseClient){showAuthError('الاتصال غير جاهز. أعد تحميل الصفحة.');return}const b=document.getElementById('sendCustomerOtp');b.disabled=true;b.textContent='جارٍ إرسال الرابط...';try{const {error}=await supabaseClient.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;document.getElementById('customerOtpVerify').style.display='block';showAuthError('تم إرسال رابط الدخول. افتح بريدك الإلكتروني واضغط عليه.');}catch(e){showAuthError('تعذر إرسال رابط البريد: '+(e.message||e));}finally{b.disabled=false;b.textContent='إعادة إرسال رابط الدخول';}});
 document.getElementById('customerPortalLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload()});
-const $=id=>document.getElementById(id);const STORE='wafy_mvp_v2';let state;try{state=JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){state=null}if(!state)state={customers:[],redeems:0,business:'معمل الشفاء للتحاليل الطبية',rate:10,min:100};if(!Array.isArray(state.pointRules)||!state.pointRules.length)state.pointRules=[{id:'pr-'+Date.now(),amount:100,points:Number(state.rate??10)}];if(!state.businessProfile)state.businessProfile={name:state.business||'معمل الشفاء للتحاليل الطبية',type:'معمل تحاليل طبية',phone:'',email:'',address:'',description:''};
+const $=id=>document.getElementById(id);const LEGACY_STORE='wafy_mvp_v2';const PILOT_BUSINESS_ID='c900c90b-a3b1-40c2-8ddc-a4add4ece19f';let STORE=LEGACY_STORE,activeStoreBusinessId=null;let state;try{state=JSON.parse(localStorage.getItem(STORE)||'null')}catch(e){state=null}if(!state)state={customers:[],redeems:0,business:'معمل الشفاء للتحاليل الطبية',rate:10,min:100};if(!Array.isArray(state.pointRules)||!state.pointRules.length)state.pointRules=[{id:'pr-'+Date.now(),amount:100,points:Number(state.rate??10)}];if(!state.businessProfile)state.businessProfile={name:state.business||'معمل الشفاء للتحاليل الطبية',type:'معمل تحاليل طبية',phone:'',email:'',address:'',description:''};
 if(!Array.isArray(state.rewards))state.rewards=[{id:'r1',name:'خصم 5% على خدمة مؤهلة',cost:100,desc:'خصم وفق سياسة المعمل'},{id:'r2',name:'مكافأة العضو',cost:250,desc:'ميزة يحددها النشاط'},{id:'r3',name:'خصم 10% على خدمة مؤهلة',cost:500,desc:'عند استيفاء شروط الاستبدال'}];
+function activateBusinessStore(businessId){
+ if(!businessId)throw new Error('لا يمكن فتح مساحة بيانات نشاط بدون معرّف.');
+ if(activeStoreBusinessId===businessId)return;
+ const key=LEGACY_STORE+':business:'+businessId;
+ const stored=localStorage.getItem(key);
+ if(stored){try{state=JSON.parse(stored)}catch(e){state=null}}
+ else if(businessId===PILOT_BUSINESS_ID){const legacy=localStorage.getItem(LEGACY_STORE);if(legacy){try{state=JSON.parse(legacy)}catch(e){state=null}}}
+ else state=null;
+ if(!state||typeof state!=='object'||Array.isArray(state))state={customers:[],redeems:0,business:'',rate:10,min:100,pointRules:[],rewards:[],businessProfile:{name:'',type:'',phone:'',email:'',address:'',description:''}};
+ if(!Array.isArray(state.customers))state.customers=[];
+ if(!Array.isArray(state.pointRules)||!state.pointRules.length)state.pointRules=[{id:'pr-'+Date.now(),amount:100,points:Number(state.rate??10)}];
+ if(!state.businessProfile)state.businessProfile={name:state.business||'',type:'',phone:'',email:'',address:'',description:''};
+ if(!Array.isArray(state.rewards))state.rewards=[];
+ STORE=key;activeStoreBusinessId=businessId;localStorage.setItem(STORE,JSON.stringify(state));
+}
 let activePointsId=null,activeReward=null,activeProfileId=null,showArchivedCustomers=false;function getRewards(){return state.rewards}
 let cloudBusinessId=null,cloudSyncPromise=Promise.resolve(),cloudPointCache={},cloudRewardIds={},redemptionHistory=[];
 function setCloudStatus(msg,ok=false){const el=document.getElementById('cloudStatus');if(el){el.textContent='☁️ حالة السحابة: '+msg;el.style.borderRightColor=ok?'#23966b':'#d69b32'}}
-function persist(){localStorage.setItem(STORE,JSON.stringify(state));render();if(supabaseClient&&cloudBusinessId)syncCloudState().catch(e=>setCloudStatus('تعذر الحفظ: '+(e.message||e),false))}
+function persist(){localStorage.setItem(STORE,JSON.stringify(state));render();if(supabaseClient&&cloudBusinessId&&activeStoreBusinessId===cloudBusinessId)syncCloudState().catch(e=>setCloudStatus('تعذر الحفظ: '+(e.message||e),false))}
 async function ensureCloudBusiness(){
  if(cloudBusinessId)return;
  if(currentRole==='super_admin'){
@@ -288,13 +303,14 @@ function syncCloudState(recordPointChanges=true){
  return cloudSyncPromise;
 }
 async function syncCloudStateNow(recordPointChanges=true){
+ if(activeStoreBusinessId!==cloudBusinessId)throw new Error('تم إيقاف المزامنة لحماية بيانات النشاط الحالي.');
  try{
   const bp=state.businessProfile||{};const bu=await supabaseClient.from('businesses').update({name:bp.name||state.business,category:'lab',phone:bp.phone||null,email:bp.email||null}).eq('id',cloudBusinessId);if(bu.error)throw bu.error;
   const existing=await supabaseClient.from('customers').select('id,full_name,phone,email').eq('business_id',cloudBusinessId);if(existing.error)throw existing.error;
   const byPhone=new Map((existing.data||[]).filter(x=>x.phone).map(x=>[x.phone,x]));
   for(const c of state.customers){
    let remote=c.cloudId?{id:c.cloudId}:byPhone.get(c.phone);
-   if(remote){const up=await supabaseClient.from('customers').update({full_name:c.name,phone:c.phone||null,email:c.email||null}).eq('id',remote.id).select('id').single();if(up.error)throw up.error;c.cloudId=up.data.id;}
+   if(remote){const up=await supabaseClient.from('customers').update({full_name:c.name,phone:c.phone||null,email:c.email||null}).eq('id',remote.id).eq('business_id',cloudBusinessId).select('id').single();if(up.error)throw up.error;c.cloudId=up.data.id;}
    else{const ins=await supabaseClient.from('customers').insert({business_id:cloudBusinessId,full_name:c.name,phone:c.phone||null,email:c.email||null}).select('id').single();if(ins.error)throw ins.error;c.cloudId=ins.data.id;}
    const la0=await supabaseClient.from('loyalty_accounts').select('id,points_balance,card_number,qr_token').eq('business_id',cloudBusinessId).eq('customer_id',c.cloudId).limit(1).maybeSingle();if(la0.error)throw la0.error;
    let account;
@@ -305,10 +321,10 @@ async function syncCloudStateNow(recordPointChanges=true){
   const keep=[];
   for(const r of state.rewards){
    const payload={business_id:cloudBusinessId,name:r.name,description:r.desc||null,points_required:r.cost,is_active:true};
-   let q;if(r.cloudId){q=await supabaseClient.from('rewards').update(payload).eq('id',r.cloudId).select('id').single()}else{q=await supabaseClient.from('rewards').insert(payload).select('id').single()}
+   let q;if(r.cloudId){q=await supabaseClient.from('rewards').update(payload).eq('id',r.cloudId).eq('business_id',cloudBusinessId).select('id').single()}else{q=await supabaseClient.from('rewards').insert(payload).select('id').single()}
    if(q.error)throw q.error;r.cloudId=q.data.id;r.id=q.data.id;keep.push(r.id);
   }
-  for(const oldId of Object.values(cloudRewardIds)){if(!keep.includes(oldId)){const off=await supabaseClient.from('rewards').update({is_active:false}).eq('id',oldId);if(off.error)throw off.error;}}
+  for(const oldId of Object.values(cloudRewardIds)){if(!keep.includes(oldId)){const off=await supabaseClient.from('rewards').update({is_active:false}).eq('id',oldId).eq('business_id',cloudBusinessId);if(off.error)throw off.error;}}
   cloudRewardIds=Object.fromEntries(state.rewards.map(r=>[r.id,r.id]));
   localStorage.setItem(STORE,JSON.stringify(state));setCloudStatus('متصل — تمت مزامنة العملاء والأرصدة والمكافآت',true);
  }catch(e){setCloudStatus('تعذر الحفظ: '+(e.message||e),false);throw e;}
@@ -436,7 +452,7 @@ async function loadOwnerTrialAlert(){
 }
 async function initCloudData(){
  if(!supabaseClient)return;const {data:{session}}=await supabaseClient.auth.getSession();if(!session)return;
- try{await ensureCloudBusiness();await loadCloudState();await loadBusinessPointRules();if(currentRole==='business_owner'){await loadOwnerTrialAlert();await loadOwnerPaymentPanel();}}
+ try{await ensureCloudBusiness();activateBusinessStore(cloudBusinessId);await loadCloudState();await loadBusinessPointRules();if(currentRole==='business_owner'){await loadOwnerTrialAlert();await loadOwnerPaymentPanel();}}
  catch(e){setCloudStatus('لم يكتمل الربط: '+(e.message||String(e))+' — لم نحذف بيانات هذا الجهاز.',false)}
 }
 
