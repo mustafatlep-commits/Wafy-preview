@@ -28,6 +28,9 @@ CREATE INDEX branch_members_user_active_idx
 
 ALTER TABLE public.branch_members ENABLE ROW LEVEL SECURITY;
 
+REVOKE ALL PRIVILEGES ON TABLE public.branch_members FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.branch_members TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.wafy_can_manage_branch_members(p_branch_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -80,7 +83,7 @@ WITH CHECK (
     SELECT 1
     FROM public.branches b
     WHERE b.id = branch_id
-      AND b.business_id = business_id
+      AND b.business_id = branch_members.business_id
   )
 );
 
