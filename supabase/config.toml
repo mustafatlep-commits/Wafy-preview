@@ -1,3 +1,6 @@
 # Supabase local/deployment configuration for WAFY.
 [functions.invite-branch-staff]
 verify_jwt = true
+
+[functions.create-platform-business]
+verify_jwt = true
