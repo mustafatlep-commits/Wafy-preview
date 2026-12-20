@@ -745,9 +745,24 @@ GRANT EXECUTE ON FUNCTION public.wafy_branch_create_customer(uuid, uuid, text, t
 
 -- 7) RLS: business owners/admins retain existing broad access. Branch-only users
 -- can read shared customer/account/reward data, but only their own branch history.
-DROP POLICY IF EXISTS branches_access ON public.branches;
-DROP POLICY IF EXISTS branches_read ON public.branches;
-DROP POLICY IF EXISTS branches_manage ON public.branches;
+-- Remove every pre-existing branches policy before installing the intended
+-- least-privilege set. PostgreSQL combines permissive policies with OR, so
+-- leaving an unknown legacy policy could silently broaden branch visibility.
+DO $
+DECLARE
+  v_policy record;
+BEGIN
+  FOR v_policy IN
+    SELECT policyname
+    FROM pg_catalog.pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'branches'
+  LOOP
+    EXECUTE pg_catalog.format('DROP POLICY %I ON public.branches', v_policy.policyname);
+  END LOOP;
+END;
+$;
+
 CREATE POLICY branches_read
 ON public.branches
 FOR SELECT TO authenticated
