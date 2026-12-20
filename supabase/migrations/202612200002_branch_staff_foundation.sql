@@ -103,8 +103,8 @@ EXECUTE FUNCTION public.wafy_prevent_dual_business_branch_membership();
 ALTER TABLE public.branch_members ENABLE ROW LEVEL SECURITY;
 REVOKE ALL PRIVILEGES ON TABLE public.branch_members FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.branch_members TO authenticated;
--- The server-side invitation Edge Function uses the service role for safe rollback and account lookup.
-GRANT ALL PRIVILEGES ON TABLE public.branch_members TO service_role;
+-- The server-side invitation Edge Function needs only to inspect membership state.
+GRANT SELECT ON TABLE public.branch_members TO service_role;
 
 -- Helpers run as the table owner and expose only boolean authorization decisions.
 CREATE OR REPLACE FUNCTION public.wafy_is_assigned_branch(
