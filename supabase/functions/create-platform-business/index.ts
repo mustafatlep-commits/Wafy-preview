@@ -1,0 +1,146 @@
+// WAFY platform-admin business creation and owner invitation.
+// The service-role key is used only in this server-side Edge Function.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const ALLOWED_ORIGINS = new Set(["https://mustafatlep-commits.github.io"]);
+const APP_URL = "https://mustafatlep-commits.github.io/Wafy-preview/";
+
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin)
+    ? origin
+    : "https://mustafatlep-commits.github.io",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+});
+const json = (status: number, body: Record<string, unknown>, origin: string | null) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
+  });
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return json(403, { error: "Origin not allowed" }, origin);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return json(405, { error: "Method not allowed" }, origin);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return json(500, { error: "Server configuration is incomplete" }, origin);
+  }
+
+  const authorization = req.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return json(401, { error: "Authentication required" }, origin);
+
+  const callerClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  try {
+    const { data: callerData, error: callerError } = await callerClient.auth.getUser();
+    if (callerError || !callerData.user) return json(401, { error: "Invalid or expired session" }, origin);
+
+    const payload = await req.json();
+    const name = typeof payload?.name === "string" ? payload.name.trim() : "";
+    const category = typeof payload?.category === "string" ? payload.category.trim() : "";
+    const phone = typeof payload?.phone === "string" ? payload.phone.trim() : "";
+    const email = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
+    const address = typeof payload?.address === "string" ? payload.address.trim() : "";
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!name || name.length > 120 || category.length > 80 || address.length > 300 ||
+      (phone && !/^\d{11}$/.test(phone)) || !emailPattern.test(email) || email.length > 320) {
+      return json(400, { error: "راجع اسم النشاط وبياناته والبريد الإلكتروني ورقم الهاتف." }, origin);
+    }
+
+    // Resolve the owner account. Fail closed if the Auth directory cannot be
+    // completely searched; never create a second account based on a partial scan.
+    let targetUser: { id: string; confirmed: boolean } | null = null;
+    let lookupComplete = false;
+    for (let page = 1; page <= 20; page++) {
+      const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return json(500, { error: "تعذر التحقق من حساب البريد الإلكتروني." }, origin);
+      const found = data.users.find((user) => (user.email ?? "").toLowerCase() === email);
+      if (found) {
+        targetUser = {
+          id: found.id,
+          confirmed: Boolean(found.confirmed_at || found.email_confirmed_at || found.phone_confirmed_at),
+        };
+        break;
+      }
+      if (data.users.length < 1000) {
+        lookupComplete = true;
+        break;
+      }
+    }
+    if (!targetUser && !lookupComplete) {
+      return json(503, { error: "تعذر إكمال البحث الآمن عن الحساب. حاول مرة أخرى لاحقًا." }, origin);
+    }
+
+    let needsInvitation = !targetUser?.confirmed;
+    if (!targetUser) {
+      const { data, error } = await adminClient.auth.admin.createUser({
+        email,
+        email_confirm: false,
+        user_metadata: { wafy_invitation: "business_owner" },
+      });
+      if (error || !data.user) {
+        return json(409, { error: "تعذر تجهيز حساب صاحب النشاط. لم يتم إرسال دعوة." }, origin);
+      }
+      targetUser = { id: data.user.id, confirmed: false };
+      needsInvitation = true;
+    }
+
+    // The database function re-checks auth.uid() as a platform admin and
+    // atomically creates the business plus its owner membership.
+    const { data: created, error: createError } = await callerClient.rpc(
+      "wafy_platform_create_business",
+      {
+        p_name: name,
+        p_category: category || null,
+        p_phone: phone || null,
+        p_email: email || null,
+        p_address: address || null,
+        p_owner_user_id: targetUser.id,
+      },
+    );
+    if (createError || !created?.success || !created?.business_id) {
+      return json(409, {
+        error: createError?.message || "لم يؤكد الخادم إنشاء النشاط وربط صاحبه.",
+        invitation_sent: false,
+      }, origin);
+    }
+
+    if (needsInvitation) {
+      const redirectTo = new URL(APP_URL);
+      redirectTo.searchParams.set("wafy_flow", "business_owner_invite");
+      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+        redirectTo: redirectTo.toString(),
+      });
+      if (inviteError) {
+        return json(200, {
+          success: true,
+          business_id: created.business_id,
+          invitation_sent: "unknown",
+          warning: "تم إنشاء النشاط وربط صاحبه، لكن تعذر تأكيد وصول رسالة الدعوة. راجع إعدادات البريد ثم أعد إرسال الدعوة.",
+        }, origin);
+      }
+    }
+
+    return json(200, {
+      success: true,
+      business_id: created.business_id,
+      invitation_sent: needsInvitation,
+      owner_account_exists: !needsInvitation,
+    }, origin);
+  } catch (_error) {
+    return json(400, { error: "تعذر معالجة طلب إنشاء النشاط." }, origin);
+  }
+});
