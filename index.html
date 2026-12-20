@@ -130,7 +130,16 @@
     <strong id="branchStaffBranchName">—</strong>
     <p id="branchStaffScope" style="margin-bottom:0">صلاحياتك مرتبطة بالفرع المحدد فقط.</p>
    </div>
-   <div class="auth-meta" style="margin-top:14px">واجهة الموظف الأساسية قيد الاستكمال. لن تظهر هنا بيانات أو تقارير خارج نطاق الفروع المسندة إليك.</div>
+   <div id="branchStaffInvitePanel" class="panel" style="display:none;margin-top:14px">
+    <h3>دعوة موظف للفرع</h3>
+    <p>يمكن لمسؤول الفرع دعوة موظفين عاديين فقط.</p>
+    <form id="branchStaffInviteForm">
+     <label>البريد الإلكتروني للموظف<input id="branchStaffInviteEmail" type="email" autocomplete="email" required></label>
+     <button class="primary" id="branchStaffInviteSubmit" type="submit" style="width:100%">إرسال الدعوة</button>
+    </form>
+    <div id="branchStaffInviteResult" class="auth-cloud-status" role="status" aria-live="polite"></div>
+   </div>
+   <div class="auth-meta" style="margin-top:14px">إضافة العملاء والنقاط والاستبدالات ستظهر بعد ربطها بدوال الفرع الآمنة. لن نستخدم شاشات الإدارة العامة لموظف الفرع.</div>
   </div>
  </div>
 </div>
@@ -228,6 +237,8 @@ async function loadBranchStaffPortal(){
   const selected=available.find(x=>x.branch_id===selector.value)||available[0];
   document.getElementById('branchStaffBranchName').textContent=selected.branch.name;
   document.getElementById('branchStaffRole').textContent=selected.role==='manager'?'دورك: مسؤول فرع':'دورك: موظف فرع';
+  document.getElementById('branchStaffInvitePanel').style.display=selected.role==='manager'?'block':'none';
+  document.getElementById('branchStaffInviteResult').textContent='';
   document.getElementById('branchStaffScope').textContent=selected.role==='manager'
    ?'يمكنك إدارة موظفي هذا الفرع ومتابعة تقاريره. صلاحياتك لا تمتد إلى الفروع الأخرى.'
    :'يمكنك العمل ضمن هذا الفرع. لا تتاح لك إدارة الموظفين أو التقارير.';
@@ -340,6 +351,25 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  finally{button.disabled=false;button.textContent='تفعيل الحساب';}
 });
 document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
+document.getElementById('branchStaffInviteForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const selectedBranch=document.getElementById('branchStaffSelector').value;
+ const email=document.getElementById('branchStaffInviteEmail').value.trim().toLowerCase();
+ const button=document.getElementById('branchStaffInviteSubmit');
+ const result=document.getElementById('branchStaffInviteResult');
+ if(!selectedBranch||!email){result.textContent='اختر فرعًا واكتب البريد الإلكتروني.';return;}
+ button.disabled=true;button.textContent='جارٍ إرسال الدعوة...';result.textContent='';
+ try{
+  const {data,error}=await supabaseClient.functions.invoke('invite-branch-staff',{
+   body:{branch_id:selectedBranch,email,role:'staff'}
+  });
+  if(error)throw error;
+  if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم إرسال الدعوة.');
+  result.textContent=data.invitation_sent?'تم إرسال دعوة تفعيل الحساب إلى البريد الإلكتروني.':'تم ربط الحساب الموجود بالفرع بنجاح.';
+  document.getElementById('branchStaffInviteEmail').value='';
+ }catch(err){result.textContent='تعذر إرسال الدعوة: '+(err?.message||String(err));}
+ finally{button.disabled=false;button.textContent='إرسال الدعوة';}
+});
 window.addEventListener('unhandledrejection',e=>{const m=e.reason?.message||String(e.reason||'خطأ غير معروف');setAuthStatus('حدث خطأ غير متوقع أثناء تشغيل التطبيق.','error');showAuthError('تفاصيل الخطأ: '+m)});
 
 function normalizeEgyptPhone(value){let p=String(value||'').replace(/[^0-9+]/g,'');if(p.startsWith('0'))p='+2'+p;if(p.startsWith('20')&&!p.startsWith('+'))p='+'+p;return p;}
