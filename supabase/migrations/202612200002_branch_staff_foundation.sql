@@ -202,6 +202,17 @@ BEGIN
     RAISE EXCEPTION 'حساب المستخدم غير موجود؛ يجب إرسال دعوة آمنة أولاً';
   END IF;
 
+  -- Never attach a branch-only account to business_members: that table grants
+  -- business-wide access under the existing RLS policies.
+  IF EXISTS (
+    SELECT 1 FROM public.business_members target
+    WHERE target.business_id = v_business_id
+      AND target.user_id = p_user_id
+      AND target.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'هذا المستخدم لديه عضوية عامة في النشاط؛ لا تضفه كموظف فرع';
+  END IF;
+
   SELECT bm.role INTO v_existing_role
   FROM public.branch_members bm
   WHERE bm.branch_id = p_branch_id AND bm.user_id = p_user_id;
