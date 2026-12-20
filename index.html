@@ -654,7 +654,7 @@ document.getElementById('branchPointsForm').addEventListener('submit',async e=>{
  const customer=branchWorkspaceCustomers.find(c=>c.id===document.getElementById('branchCustomerSelector').value);
  const amount=Number(document.getElementById('branchPurchaseAmount').value);
  if(!customer?.account||!activeBranchContext){msg.textContent='اختر عميلًا صالحًا أولاً.';return;}
- if(!Number.isFinite(amount)||amount<=0||amount>9999999999.99||Math.round(amount*100)!==amount*100){msg.textContent='أدخل قيمة مشتريات صحيحة حتى منزلتين عشريتين.';return;}
+ if(!Number.isFinite(amount)||amount<=0||amount>9999999999.99||Math.abs(amount*100-Math.round(amount*100))>1e-7){msg.textContent='أدخل قيمة مشتريات صحيحة حتى منزلتين عشريتين.';return;}
  const preview=calculatePurchasePoints(amount);
  if(preview.points<=0){msg.textContent='قيمة المشتريات لا تحقق أي قاعدة نقاط محفوظة.';return;}
  b.disabled=true;b.textContent='جارٍ احتساب النقاط...';
