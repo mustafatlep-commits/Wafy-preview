@@ -699,6 +699,29 @@ WITH CHECK (
   )
 );
 
+-- A branch belongs permanently to the business that created it.
+-- RLS alone is not sufficient if an administrator belongs to two businesses.
+CREATE OR REPLACE FUNCTION public.wafy_prevent_branch_reassignment()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $function$
+BEGIN
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.business_id IS DISTINCT FROM OLD.business_id THEN
+    RAISE EXCEPTION 'لا يمكن نقل الفرع إلى نشاط آخر أو تغيير معرّفه';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_prevent_branch_reassignment() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS wafy_branch_identity_immutable ON public.branches;
+CREATE TRIGGER wafy_branch_identity_immutable
+BEFORE UPDATE OF id, business_id ON public.branches
+FOR EACH ROW
+EXECUTE FUNCTION public.wafy_prevent_branch_reassignment();
+
 DROP POLICY IF EXISTS customers_branch_read ON public.customers;
 CREATE POLICY customers_branch_read
 ON public.customers
