@@ -309,6 +309,7 @@ async function loadBranchWorkspaceData(branch){
   ?branchWorkspaceRewards.map(r=>'<option value="'+safe(r.id)+'">'+safe(r.name)+' · '+Number(r.points_required)+' نقطة</option>').join('')
   :'<option value="">لا توجد مكافآت مفعلة</option>';
  renderBranchCustomerBalance();
+ updateBranchPurchasePointsPreview();
  document.getElementById('branchCustomerMessage').textContent='تم تحميل '+branchWorkspaceCustomers.length+' عميل.';
 }
 async function loadBranchStaffManagedMembers(branchId){
