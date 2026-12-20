@@ -46,6 +46,27 @@ Deno.serve(async (req: Request) => {
     return json(500, { error: "Server configuration is incomplete" }, origin);
   }
 
+  // Fail closed before creating an Auth user or changing membership if the
+  // callback URL is not the one application origin/path this function serves.
+  let inviteBaseUrl: URL;
+  try {
+    inviteBaseUrl = new URL(appUrl);
+  } catch (_error) {
+    return json(500, { error: "The invitation redirect URL is invalid" }, origin);
+  }
+  if (
+    inviteBaseUrl.protocol !== "https:" ||
+    inviteBaseUrl.origin !== "https://mustafatlep-commits.github.io" ||
+    !["/Wafy-preview", "/Wafy-preview/"].includes(inviteBaseUrl.pathname) ||
+    inviteBaseUrl.username !== "" ||
+    inviteBaseUrl.password !== "" ||
+    inviteBaseUrl.search !== "" ||
+    inviteBaseUrl.hash !== ""
+  ) {
+    return json(500, { error: "The invitation redirect URL is not an approved WAFY callback" }, origin);
+  }
+  inviteBaseUrl.pathname = "/Wafy-preview/";
+
   const authorization = req.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) {
     return json(401, { error: "Authentication required" }, origin);
@@ -153,8 +174,17 @@ Deno.serve(async (req: Request) => {
       return json(503, { error: "Could not safely complete the account lookup; try again later" }, origin);
     }
 
-    const accountExistedBeforeRequest = Boolean(targetUser);
-    let invitationNeeded = !targetUser || !targetUser.email_confirmed_at;
+    // Never attach an already-confirmed account silently. The account owner
+    // must explicitly accept a branch invitation in a future verified flow.
+    // Until that acceptance flow exists, fail closed and leave membership untouched.
+    if (targetUser?.email_confirmed_at) {
+      return json(409, {
+        error: "This email already has an active WAFY account. The account owner must accept a branch invitation before access can be granted.",
+        invitation_sent: false,
+      }, origin);
+    }
+
+    let invitationNeeded = true;
     if (!targetUser) {
       const { data: created, error: createError } = await adminClient.auth.admin.createUser({
         email,
@@ -222,25 +252,10 @@ Deno.serve(async (req: Request) => {
     }
 
     if (invitationNeeded) {
-      let redirectTo: string;
-      try {
-        const inviteUrl = new URL(appUrl);
-        inviteUrl.searchParams.set("wafy_flow", "branch_invite");
-        redirectTo = inviteUrl.toString();
-      } catch (_error) {
-        // Roll back the assignment if the configured callback URL is invalid.
-        await adminClient.from("branch_members")
-          .update(previousMembership
-            ? { role: previousMembership.role, is_active: previousMembership.is_active }
-            : { is_active: false })
-          .eq("business_id", branch.business_id)
-          .eq("branch_id", branchId)
-          .eq("user_id", targetUser.id);
-        return json(500, { error: "The invitation redirect URL is invalid; no email was sent." }, origin);
-      }
-
+      const inviteUrl = new URL(inviteBaseUrl.toString());
+      inviteUrl.searchParams.set("wafy_flow", "branch_invite");
       const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
-        redirectTo,
+        redirectTo: inviteUrl.toString(),
       });
 
       if (inviteError) {
@@ -259,7 +274,6 @@ Deno.serve(async (req: Request) => {
     return json(200, {
       success: true,
       invitation_sent: invitationNeeded,
-      existing_account: accountExistedBeforeRequest,
       membership: rpcData,
     }, origin);
   } catch (_error) {
