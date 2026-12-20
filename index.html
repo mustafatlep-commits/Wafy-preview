@@ -855,7 +855,7 @@ async function shareCustomerCard(){
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('تعذر إنشاء صورة البطاقة.');
   const file=new File([blob],'WAFY-card.png',{type:'image/png'});
-  const message='بطاقة عضويتك في WAFY\\nالاسم: '+c.name+'\\nرقم العضوية: '+c.id+'\\nتاريخ التسجيل: '+registeredAt;
+  const message='بطاقة عضويتك في WAFY\nالاسم: '+c.name+'\nرقم العضوية: '+c.id+'\nتاريخ التسجيل: '+registeredAt;
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
    await navigator.share({files:[file],title:'بطاقة WAFY',text:message});
   }else{
