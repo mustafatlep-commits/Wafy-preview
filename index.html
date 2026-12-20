@@ -401,7 +401,7 @@ async function handleBranchAdminAction(button){
    if(error)throw error;if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم تعيين الموظف.');
    status.textContent=data.invitation_sent==='unknown'
     ?(data.warning||'تم تعيين الموظف، لكن لم يتأكد إرسال البريد.')
-    :data.invitation_sent?'تم إرسال الدعوة وتعيين الدور.':'تم ربط الحساب الموجود بالفرع.';
+    :data.invitation_sent?'تم إرسال الدعوة وتعيين الدور.':'تم تنفيذ التعيين.';
    document.getElementById(prefix+'BranchMemberEmail').value='';
    await loadBranchAdminMembers(businessId,prefix,branchId);return;
   }
@@ -708,7 +708,7 @@ document.getElementById('branchStaffInviteForm').addEventListener('submit',async
   if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم إرسال الدعوة.');
   result.textContent=data.invitation_sent==='unknown'
    ?(data.warning||'تم تعيين الموظف للفرع، لكن لم يتأكد إرسال رسالة الدعوة.')
-   :data.invitation_sent?'تم إرسال دعوة تفعيل الحساب إلى البريد الإلكتروني.':'تم ربط الحساب الموجود بالفرع بنجاح.';
+   :data.invitation_sent?'تم إرسال دعوة تفعيل الحساب إلى البريد الإلكتروني.':'تم تنفيذ التعيين.';
   document.getElementById('branchStaffInviteEmail').value='';
  }catch(err){result.textContent='تعذر إرسال الدعوة: '+(err?.message||String(err));}
  finally{button.disabled=false;button.textContent='إرسال الدعوة';}
