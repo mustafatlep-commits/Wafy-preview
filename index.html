@@ -330,10 +330,10 @@ async function loadBranchStaffPortal(){
    ?'يمكنك إدارة موظفي هذا الفرع ومتابعة تقاريره. صلاحياتك لا تمتد إلى الفروع الأخرى.'
    :'يمكنك العمل ضمن هذا الفرع. لا تتاح لك إدارة الموظفين أو التقارير.';
  };
- selector.onchange=()=>{renderSelected();const selected=available.find(x=>x.branch_id===selector.value);if(selected)loadBranchWorkspaceData(selected.branch).catch(e=>{document.getElementById('branchCustomerMessage').textContent='تعذر تحميل بيانات الفرع: '+(e.message||e);});};
+ selector.onchange=()=>{renderSelected();const selected=available.find(x=>x.branch_id===selector.value);if(selected)loadBranchWorkspaceData({...selected.branch,role:selected.role}).catch(e=>{document.getElementById('branchCustomerMessage').textContent='تعذر تحميل بيانات الفرع: '+(e.message||e);});};
  renderSelected();
  const initialBranch=available.find(x=>x.branch_id===selector.value)||available[0];
- if(initialBranch)await loadBranchWorkspaceData(initialBranch.branch);
+ if(initialBranch)await loadBranchWorkspaceData({...initialBranch.branch,role:initialBranch.role});
  document.getElementById('branchStaffWelcome').textContent='مرحبًا بك في WAFY';
  document.getElementById('branchInviteSetup').style.display='none';
  document.getElementById('branchStaffPortal').style.display='block';
