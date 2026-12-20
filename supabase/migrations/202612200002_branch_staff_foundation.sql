@@ -521,7 +521,8 @@ AS $function$
     WHEN raw_phone = '' THEN NULL
     WHEN pg_catalog.left(digits, 2) = '00' THEN '+' || pg_catalog.substr(digits, 3)
     WHEN pg_catalog.left(raw_phone, 1) = '+' THEN '+' || digits
-    WHEN pg_catalog.length(digits) IN (10, 11) AND pg_catalog.left(digits, 1) = '0' THEN '+2' || pg_catalog.substr(digits, 2)
+    WHEN pg_catalog.length(digits) = 10 AND pg_catalog.left(digits, 1) = '1' THEN '+20' || digits
+    WHEN pg_catalog.length(digits) = 11 AND pg_catalog.left(digits, 1) = '0' THEN '+2' || pg_catalog.substr(digits, 2)
     WHEN pg_catalog.length(digits) IN (11, 12) AND pg_catalog.left(digits, 2) = '20' THEN '+' || digits
     ELSE digits
   END
