@@ -244,20 +244,13 @@ Deno.serve(async (req: Request) => {
       });
 
       if (inviteError) {
-        const rollback = await adminClient.from("branch_members")
-          .update(previousMembership
-            ? { role: previousMembership.role, is_active: previousMembership.is_active }
-            : { is_active: false })
-          .eq("business_id", branch.business_id)
-          .eq("branch_id", branchId)
-          .eq("user_id", targetUser.id);
-
-        return json(rollback.error ? 500 : 502, {
-          error: rollback.error
-            ? "Invitation delivery failed and branch assignment rollback also failed. An administrator must review this membership."
-            : "Invitation email could not be sent. The previous branch assignment was restored; retry after checking email delivery settings.",
-          invitation_sent: false,
-          assignment_rolled_back: !rollback.error,
+        // Keep the authorized assignment: an email provider/network error can
+        // be ambiguous, and the invite may have been delivered despite the error.
+        // A retry safely issues a fresh invite to the same unconfirmed account.
+        return json(502, {
+          error: "Branch assignment is ready, but email delivery could not be confirmed. Retry the invitation; if the first message arrived, its link can still be used.",
+          invitation_sent: "unknown",
+          assignment_ready: true,
         }, origin);
       }
     }
