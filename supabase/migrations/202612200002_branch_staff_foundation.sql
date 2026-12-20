@@ -377,8 +377,12 @@ BEGIN
 
   SELECT la.points_balance INTO v_balance
   FROM public.loyalty_accounts la
-  WHERE la.id = p_loyalty_account_id AND la.business_id = p_business_id
-  FOR UPDATE;
+  JOIN public.customers c
+    ON c.id = la.customer_id AND c.business_id = la.business_id
+  WHERE la.id = p_loyalty_account_id
+    AND la.business_id = p_business_id
+    AND c.archived_at IS NULL
+  FOR UPDATE OF la;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Loyalty account not found';
   END IF;
@@ -447,8 +451,12 @@ BEGIN
 
   SELECT la.points_balance INTO v_balance
   FROM public.loyalty_accounts la
-  WHERE la.id = p_loyalty_account_id AND la.business_id = p_business_id
-  FOR UPDATE;
+  JOIN public.customers c
+    ON c.id = la.customer_id AND c.business_id = la.business_id
+  WHERE la.id = p_loyalty_account_id
+    AND la.business_id = p_business_id
+    AND c.archived_at IS NULL
+  FOR UPDATE OF la;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'حساب الولاء غير موجود لهذا النشاط';
   END IF;
@@ -527,6 +535,7 @@ DECLARE
   v_card_number text;
   v_qr_token uuid;
   v_match_count integer;
+  v_archived_at timestamptz;
   v_existing boolean := false;
 BEGIN
   IF auth.uid() IS NULL THEN
@@ -576,7 +585,8 @@ BEGIN
     RAISE EXCEPTION 'رقم الهاتف والبريد يشيران إلى عميلين مختلفين؛ راجع بيانات العميل قبل المتابعة';
   END IF;
 
-  SELECT c.id INTO v_customer_id
+  SELECT c.id, c.archived_at
+  INTO v_customer_id, v_archived_at
   FROM public.customers c
   WHERE c.business_id = p_business_id
     AND (
@@ -586,6 +596,10 @@ BEGIN
   ORDER BY c.created_at
   LIMIT 1
   FOR UPDATE;
+
+  IF v_customer_id IS NOT NULL AND v_archived_at IS NOT NULL THEN
+    RAISE EXCEPTION 'هذا العميل مؤرشف؛ راجع إدارة النشاط قبل إعادة استخدام حسابه';
+  END IF;
 
   IF v_customer_id IS NOT NULL THEN
     v_existing := true;
@@ -671,13 +685,24 @@ DROP POLICY IF EXISTS customers_branch_read ON public.customers;
 CREATE POLICY customers_branch_read
 ON public.customers
 FOR SELECT TO authenticated
-USING (public.wafy_is_branch_business_member(business_id));
+USING (
+  archived_at IS NULL
+  AND public.wafy_is_branch_business_member(business_id)
+);
 
 DROP POLICY IF EXISTS loyalty_branch_read ON public.loyalty_accounts;
 CREATE POLICY loyalty_branch_read
 ON public.loyalty_accounts
 FOR SELECT TO authenticated
-USING (public.wafy_is_branch_business_member(business_id));
+USING (
+  public.wafy_is_branch_business_member(business_id)
+  AND EXISTS (
+    SELECT 1 FROM public.customers c
+    WHERE c.id = loyalty_accounts.customer_id
+      AND c.business_id = loyalty_accounts.business_id
+      AND c.archived_at IS NULL
+  )
+);
 
 DROP POLICY IF EXISTS rewards_branch_read ON public.rewards;
 CREATE POLICY rewards_branch_read
