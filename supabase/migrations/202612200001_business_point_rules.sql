@@ -15,6 +15,7 @@ CREATE INDEX IF NOT EXISTS business_point_rules_business_sort_idx
   ON public.business_point_rules (business_id, sort_order, amount);
 
 ALTER TABLE public.business_point_rules ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON TABLE public.business_point_rules TO authenticated;
 
 DROP POLICY IF EXISTS "business members read point rules" ON public.business_point_rules;
 CREATE POLICY "business members read point rules"
@@ -55,7 +56,10 @@ BEGIN
     RAISE EXCEPTION 'ليست لديك صلاحية تعديل قواعد نقاط هذا النشاط';
   END IF;
 
-  IF jsonb_typeof(p_rules) <> 'array' OR jsonb_array_length(p_rules) = 0 THEN
+  IF jsonb_typeof(p_rules) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'يجب إرسال قواعد النقاط في صورة قائمة';
+  END IF;
+  IF jsonb_array_length(p_rules) = 0 THEN
     RAISE EXCEPTION 'يجب إضافة قاعدة نقاط واحدة على الأقل';
   END IF;
 
