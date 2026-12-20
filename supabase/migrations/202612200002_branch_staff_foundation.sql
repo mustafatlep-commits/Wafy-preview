@@ -502,6 +502,29 @@ $function$;
 REVOKE ALL ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) TO authenticated;
 
+-- Canonicalize Egyptian phone formats so 010... and +2010... resolve to one customer.
+CREATE OR REPLACE FUNCTION public.wafy_normalize_phone(p_phone text)
+RETURNS text
+LANGUAGE sql
+IMMUTABLE
+SET search_path = ''
+AS $function$
+  WITH normalized AS (
+    SELECT
+      pg_catalog.regexp_replace(COALESCE(p_phone, ''), '[^0-9+]', '', 'g') AS raw_phone,
+      pg_catalog.regexp_replace(COALESCE(p_phone, ''), '[^0-9]', '', 'g') AS digits
+  )
+  SELECT CASE
+    WHEN raw_phone = '' THEN NULL
+    WHEN pg_catalog.left(raw_phone, 1) = '+' THEN '+' || digits
+    WHEN pg_catalog.length(digits) = 11 AND pg_catalog.left(digits, 1) = '0' THEN '+2' || digits
+    WHEN pg_catalog.length(digits) = 12 AND pg_catalog.left(digits, 2) = '20' THEN '+' || digits
+    ELSE digits
+  END
+  FROM normalized;
+$function$;
+REVOKE ALL ON FUNCTION public.wafy_normalize_phone(text) FROM PUBLIC, anon, authenticated;
+
 -- 6) Safe customer creation for branch staff. Customers and balances remain business-wide.
 CREATE OR REPLACE FUNCTION public.wafy_branch_create_customer(
   p_business_id uuid,
@@ -518,6 +541,7 @@ AS $function$
 DECLARE
   v_phone text;
   v_email text;
+  v_phone_digits text;
   v_customer_id uuid;
   v_account_id uuid;
   v_balance integer;
@@ -543,7 +567,11 @@ BEGIN
     RAISE EXCEPTION 'اسم العميل مطلوب';
   END IF;
 
-  v_phone := NULLIF(regexp_replace(COALESCE(p_phone, ''), '[^0-9+]', '', 'g'), '');
+  v_phone := public.wafy_normalize_phone(p_phone);
+  v_phone_digits := regexp_replace(COALESCE(p_phone, ''), '[^0-9]', '', 'g');
+  IF v_phone IS NOT NULL AND (length(v_phone_digits) < 8 OR length(v_phone_digits) > 15) THEN
+    RAISE EXCEPTION 'رقم الهاتف غير صحيح';
+  END IF;
   v_email := NULLIF(lower(btrim(COALESCE(p_email, ''))), '');
   IF v_phone IS NULL AND v_email IS NULL THEN
     RAISE EXCEPTION 'يجب إدخال رقم هاتف أو بريد إلكتروني لمنع تكرار العميل';
@@ -566,7 +594,7 @@ BEGIN
   FROM public.customers c
   WHERE c.business_id = p_business_id
     AND (
-      (v_phone IS NOT NULL AND regexp_replace(COALESCE(c.phone, ''), '[^0-9+]', '', 'g') = v_phone)
+      (v_phone IS NOT NULL AND public.wafy_normalize_phone(c.phone) = v_phone)
       OR (v_email IS NOT NULL AND lower(COALESCE(c.email, '')) = v_email)
     );
 
@@ -579,7 +607,7 @@ BEGIN
   FROM public.customers c
   WHERE c.business_id = p_business_id
     AND (
-      (v_phone IS NOT NULL AND regexp_replace(COALESCE(c.phone, ''), '[^0-9+]', '', 'g') = v_phone)
+      (v_phone IS NOT NULL AND public.wafy_normalize_phone(c.phone) = v_phone)
       OR (v_email IS NOT NULL AND lower(COALESCE(c.email, '')) = v_email)
     )
   ORDER BY c.created_at
