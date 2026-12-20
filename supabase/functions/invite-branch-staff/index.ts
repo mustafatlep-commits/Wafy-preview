@@ -235,13 +235,6 @@ Deno.serve(async (req: Request) => {
         invitation_sent: false,
       }, origin);
     }
-    if (targetIsConfirmed && isBranchManager && !isPlatformAdmin && !isBusinessAdmin) {
-      return json(403, {
-        error: "Only the business owner or platform admin can assign an existing business employee to an additional branch.",
-        invitation_sent: false,
-      }, origin);
-    }
-
     const { data: previousMembership, error: previousMembershipError } = await adminClient
       .from("branch_members")
       .select("role,is_active")
