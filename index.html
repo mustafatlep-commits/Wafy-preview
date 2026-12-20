@@ -197,10 +197,59 @@ function renderCustomerPortal(cards){
  body.innerHTML=cards.map((c,i)=>`<div class="panel" style="margin-top:14px"><div class="customer-card"><div><small>WAFY · LOYALTY MEMBER</small><h2>${safe(c.customer_name||'عضو WAFY')}</h2><small>${safe(c.business_name||'')}</small><h2 style="margin-top:18px">${Number(c.points_balance||0).toLocaleString('en-US')} نقطة</h2><small>رصيدك الحالي</small><div style="margin-top:8px;font-size:12px">رقم العضوية: ${safe(c.card_number||'—')}</div></div><div class="qrbox"><div id="customerQr${i}" style="width:112px;height:112px;margin:auto"></div><small style="display:block;margin-top:6px">اعرض الكود عند الزيارة</small></div></div></div>`).join('');
  cards.forEach((c,i)=>{if(c.qr_token&&window.QRCode)new QRCode(document.getElementById('customerQr'+i),{text:c.qr_token,width:112,height:112,colorDark:'#073b67',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});});
 }
+function isBranchInviteLink(){
+ const hash=new URLSearchParams(window.location.hash.replace(/^#/,''));return hash.get('type')==='invite';
+}
+function showBranchInviteSetup(){
+ document.getElementById('wafyLanding').style.display='none';
+ document.getElementById('authGate').style.display='none';
+ document.querySelector('.app').style.display='none';
+ document.getElementById('customerPortal').style.display='none';
+ document.getElementById('branchStaffPortal').style.display='none';
+ document.getElementById('branchInviteSetup').style.display='block';
+}
+async function loadBranchStaffPortal(){
+ const root=document.getElementById('branchStaffPortal');
+ const {data:members,error}=await supabaseClient.from('branch_members')
+  .select('branch_id,business_id,role,is_active')
+  .eq('user_id',currentUserId).eq('is_active',true);
+ if(error)throw error;
+ if(!Array.isArray(members)||!members.length)throw new Error('لا توجد عضوية فرع نشطة لهذا الحساب.');
+ const branchIds=[...new Set(members.map(x=>x.branch_id))];
+ const {data:branches,error:branchesError}=await supabaseClient.from('branches')
+  .select('id,name,business_id,is_active').in('id',branchIds).eq('is_active',true);
+ if(branchesError)throw branchesError;
+ const byId=new Map((branches||[]).map(x=>[x.id,x]));
+ const available=members.filter(x=>byId.has(x.branch_id)).map(x=>({...x,branch:byId.get(x.branch_id)}));
+ if(!available.length)throw new Error('لا توجد فروع نشطة متاحة لهذا الحساب.');
+ const selector=document.getElementById('branchStaffSelector');
+ selector.innerHTML=available.map((x,i)=>'<option value="'+safe(x.branch_id)+'">'+safe(x.branch.name)+' · '+(x.role==='manager'?'مسؤول فرع':'موظف')+'</option>').join('');
+ const renderSelected=()=>{
+  const selected=available.find(x=>x.branch_id===selector.value)||available[0];
+  document.getElementById('branchStaffBranchName').textContent=selected.branch.name;
+  document.getElementById('branchStaffRole').textContent=selected.role==='manager'?'دورك: مسؤول فرع':'دورك: موظف فرع';
+  document.getElementById('branchStaffScope').textContent=selected.role==='manager'
+   ?'يمكنك إدارة موظفي هذا الفرع ومتابعة تقاريره. صلاحياتك لا تمتد إلى الفروع الأخرى.'
+   :'يمكنك العمل ضمن هذا الفرع. لا تتاح لك إدارة الموظفين أو التقارير.';
+ };
+ selector.onchange=renderSelected;renderSelected();
+ document.getElementById('branchStaffWelcome').textContent='مرحبًا بك في WAFY';
+ document.getElementById('branchInviteSetup').style.display='none';
+ document.getElementById('branchStaffPortal').style.display='block';
+ document.getElementById('wafyLanding').style.display='none';
+ document.getElementById('authGate').style.display='none';
+ document.getElementById('customerPortal').style.display='none';
+ document.querySelector('.app').style.display='none';
+ currentRole='branch_'+(available.some(x=>x.role==='manager')?'manager':'staff');
+}
 async function verifyOwner(session,requestedMode=staffLoginMode){
  const app=document.querySelector('.app');
- if(!session){currentRole=null;authGate.style.display=landingLoginRequested?'grid':'none';document.getElementById('wafyLanding').style.display=landingLoginRequested?'none':'';document.getElementById('customerPortal').style.display='none';app.style.display='none';return}
+ if(!session){currentRole=null;authGate.style.display=landingLoginRequested?'grid':'none';document.getElementById('wafyLanding').style.display=landingLoginRequested?'none':'';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';return}
+ if(isBranchInviteLink()){
+  staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');showBranchInviteSetup();return;
+ }
  document.getElementById('wafyLanding').style.display='none';
+ document.getElementById('branchInviteSetup').style.display='none';
  currentUserId=session.user.id;
  const {data:admin,error:adminError}=await supabaseClient.from('platform_admins').select('role').eq('user_id',session.user.id).maybeSingle();
  if(adminError){showAuthError('تعذر التحقق من صلاحيات الحساب. راجع سياسات Supabase. التفاصيل: '+adminError.message);authGate.style.display='grid';return}
@@ -221,6 +270,12 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  }
  if(requestedMode==='super_admin'&&normalizedRole!=='super_admin'&&normalizedRole!=='super admin'){
   await supabaseClient.auth.signOut();currentRole=null;authGate.style.display='grid';app.style.display='';showAuthError('هذا الحساب ليس لديه صلاحية إدارة المنصة. اختر دخول إدارة المعمل إذا كنت صاحب نشاط.');return;
+ }
+ if(requestedMode==='branch_staff'){
+  try{await loadBranchStaffPortal();return}catch(e){
+   currentRole=null;await supabaseClient.auth.signOut();authGate.style.display='grid';app.style.display='none';
+   showAuthError('تعذر فتح مساحة موظف الفرع: '+(e.message||e));return;
+  }
  }
  const cards=await supabaseClient.rpc('wafy_my_cards');
  if(!cards.error&&Array.isArray(cards.data)&&cards.data.length){currentRole='customer';authGate.style.display='none';renderCustomerPortal(cards.data);return;}
@@ -248,6 +303,7 @@ document.getElementById('landingShare').addEventListener('click',()=>document.ge
 initCloudAuth();
 document.getElementById('platformLoginMode').addEventListener('click',()=>{staffLoginMode='super_admin';localStorage.setItem('wafy_staff_login_mode','super_admin');document.getElementById('platformLoginMode').className='primary';document.getElementById('businessLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المنصة';authError.style.display='none';});
  document.getElementById('businessLoginMode').addEventListener('click',()=>{staffLoginMode='business_owner';localStorage.setItem('wafy_staff_login_mode','business_owner');document.getElementById('businessLoginMode').className='primary';document.getElementById('platformLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول إدارة المعمل';authError.style.display='none';});
+ document.getElementById('branchStaffLoginMode').addEventListener('click',()=>{staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');document.getElementById('branchStaffLoginMode').className='primary';document.getElementById('platformLoginMode').className='secondary';document.getElementById('businessLoginMode').className='secondary';document.querySelector('.auth-card h2').textContent='دخول موظفي الفروع';authError.style.display='none';});
  document.getElementById('authForm').addEventListener('submit',async e=>{
   e.preventDefault();authError.style.display='none';
   const email=document.getElementById('authEmail').value.trim();
@@ -263,6 +319,27 @@ document.getElementById('platformLoginMode').addEventListener('click',()=>{staff
   }catch(err){showAuthError('تعذر تسجيل الدخول: '+(err?.message||String(err)));setAuthStatus('لم يكتمل تسجيل الدخول. راجع رسالة الخطأ وحاول مرة أخرى.','error')}
   finally{setAuthBusy(false)}
 });
+document.getElementById('branchInvitePasswordForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const password=document.getElementById('branchInvitePassword').value;
+ const confirm=document.getElementById('branchInvitePasswordConfirm').value;
+ const message=document.getElementById('branchInviteMessage');
+ const button=document.getElementById('branchInvitePasswordSubmit');
+ message.style.display='block';
+ if(password.length<8){message.textContent='كلمة المرور يجب ألا تقل عن 8 أحرف.';return;}
+ if(password!==confirm){message.textContent='كلمتا المرور غير متطابقتين.';return;}
+ button.disabled=true;button.textContent='جارٍ تفعيل الحساب...';
+ try{
+  const {data,error}=await supabaseClient.auth.updateUser({password});
+  if(error)throw error;
+  staffLoginMode='branch_staff';localStorage.setItem('wafy_staff_login_mode','branch_staff');
+  window.history.replaceState({},document.title,window.location.pathname+window.location.search);
+  message.textContent='تم إعداد كلمة المرور. جارٍ التحقق من عضوية الفرع...';
+  await verifyOwner(data?.user?{user:data.user}: (await supabaseClient.auth.getSession()).data.session,'branch_staff');
+ }catch(err){message.textContent='تعذر تفعيل الحساب: '+(err?.message||String(err));}
+ finally{button.disabled=false;button.textContent='تفعيل الحساب';}
+});
+document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
 window.addEventListener('unhandledrejection',e=>{const m=e.reason?.message||String(e.reason||'خطأ غير معروف');setAuthStatus('حدث خطأ غير متوقع أثناء تشغيل التطبيق.','error');showAuthError('تفاصيل الخطأ: '+m)});
 
 function normalizeEgyptPhone(value){let p=String(value||'').replace(/[^0-9+]/g,'');if(p.startsWith('0'))p='+2'+p;if(p.startsWith('20')&&!p.startsWith('+'))p='+'+p;return p;}
