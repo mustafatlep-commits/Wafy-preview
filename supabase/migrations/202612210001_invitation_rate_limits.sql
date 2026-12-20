@@ -48,16 +48,16 @@ BEGIN
   ON CONFLICT (bucket_key) DO UPDATE
   SET
     window_started_at = CASE
-      WHEN public.wafy_invitation_rate_limits.window_started_at
+      WHEN wafy_invitation_rate_limits.window_started_at
            + pg_catalog.make_interval(secs => p_window_seconds) <= pg_catalog.now()
       THEN pg_catalog.now()
-      ELSE public.wafy_invitation_rate_limits.window_started_at
+      ELSE wafy_invitation_rate_limits.window_started_at
     END,
     attempt_count = CASE
-      WHEN public.wafy_invitation_rate_limits.window_started_at
+      WHEN wafy_invitation_rate_limits.window_started_at
            + pg_catalog.make_interval(secs => p_window_seconds) <= pg_catalog.now()
       THEN 1
-      ELSE public.wafy_invitation_rate_limits.attempt_count + 1
+      ELSE wafy_invitation_rate_limits.attempt_count + 1
     END,
     updated_at = pg_catalog.now()
   RETURNING window_started_at, attempt_count
