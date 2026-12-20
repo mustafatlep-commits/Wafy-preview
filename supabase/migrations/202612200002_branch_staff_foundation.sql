@@ -1,10 +1,11 @@
--- WAFY: branch membership foundation
--- Adds branch-scoped staff/manager assignments without changing existing business memberships.
+-- WAFY: secure branch-scoped staff, operations, and history.
+-- Draft migration for review only. Do not run until the matching frontend/invitation flow is ready.
 BEGIN;
 
-ALTER TABLE public.branches
-  ADD CONSTRAINT branches_id_business_id_unique UNIQUE (id, business_id);
+-- The composite unique key already exists in production as branches_id_business_id_key.
+-- Do not create a duplicate constraint.
 
+-- 1) Branch membership: users can hold a different role in each branch.
 CREATE TABLE public.branch_members (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL,
@@ -22,14 +23,70 @@ CREATE TABLE public.branch_members (
 
 CREATE INDEX branch_members_business_user_idx
   ON public.branch_members (business_id, user_id);
-
 CREATE INDEX branch_members_user_active_idx
   ON public.branch_members (user_id, is_active);
+CREATE INDEX branch_members_branch_active_idx
+  ON public.branch_members (branch_id, is_active);
 
 ALTER TABLE public.branch_members ENABLE ROW LEVEL SECURITY;
+REVOKE ALL PRIVILEGES ON TABLE public.branch_members FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.branch_members TO authenticated;
 
-REVOKE ALL PRIVILEGES ON TABLE public.branch_members FROM PUBLIC, anon;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.branch_members TO authenticated;
+-- Helpers run as the table owner and expose only boolean authorization decisions.
+CREATE OR REPLACE FUNCTION public.wafy_is_assigned_branch(
+  p_business_id uuid,
+  p_branch_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM public.branch_members bm
+    WHERE bm.business_id = p_business_id
+      AND bm.branch_id = p_branch_id
+      AND bm.user_id = auth.uid()
+      AND bm.is_active = true
+  );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.wafy_is_branch_business_member(p_business_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1
+    FROM public.branch_members bm
+    WHERE bm.business_id = p_business_id
+      AND bm.user_id = auth.uid()
+      AND bm.is_active = true
+  );
+$function$;
+
+CREATE OR REPLACE FUNCTION public.wafy_has_branch_access(
+  p_business_id uuid,
+  p_branch_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT
+    COALESCE(public.is_platform_admin(), false)
+    OR public.has_business_role(
+      p_business_id,
+      ARRAY['owner','admin','manager','staff']::text[]
+    )
+    OR public.wafy_is_assigned_branch(p_business_id, p_branch_id);
+$function$;
 
 CREATE OR REPLACE FUNCTION public.wafy_can_manage_branch_members(p_branch_id uuid)
 RETURNS boolean
@@ -37,14 +94,13 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $$
+AS $function$
   SELECT
     COALESCE(public.is_platform_admin(), false)
     OR EXISTS (
       SELECT 1
       FROM public.branches b
-      JOIN public.business_members bm
-        ON bm.business_id = b.business_id
+      JOIN public.business_members bm ON bm.business_id = b.business_id
       WHERE b.id = p_branch_id
         AND bm.user_id = auth.uid()
         AND bm.is_active = true
@@ -58,53 +114,477 @@ AS $$
         AND own.is_active = true
         AND own.role = 'manager'
     );
-$$;
+$function$;
 
+REVOKE ALL ON FUNCTION public.wafy_is_assigned_branch(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_is_branch_business_member(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_has_branch_access(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.wafy_can_manage_branch_members(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.wafy_is_assigned_branch(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.wafy_is_branch_business_member(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.wafy_has_branch_access(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.wafy_can_manage_branch_members(uuid) TO authenticated;
 
+-- Membership reads are scoped; all writes go through the guarded RPC below.
+DROP POLICY IF EXISTS branch_members_read ON public.branch_members;
 CREATE POLICY branch_members_read
 ON public.branch_members
-FOR SELECT
-TO authenticated
+FOR SELECT TO authenticated
 USING (
-  user_id = auth.uid()
+  user_id = (SELECT auth.uid())
   OR public.wafy_can_manage_branch_members(branch_id)
 );
 
-CREATE POLICY branch_members_manage
-ON public.branch_members
-FOR ALL
-TO authenticated
-USING (public.wafy_can_manage_branch_members(branch_id))
-WITH CHECK (
-  public.wafy_can_manage_branch_members(branch_id)
-  AND EXISTS (
-    SELECT 1
-    FROM public.branches b
-    WHERE b.id = branch_id
-      AND b.business_id = branch_members.business_id
+CREATE OR REPLACE FUNCTION public.wafy_manage_branch_member(
+  p_branch_id uuid,
+  p_user_id uuid,
+  p_role text,
+  p_is_active boolean DEFAULT true
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_business_id uuid;
+  v_is_platform_admin boolean;
+  v_is_business_admin boolean;
+  v_is_branch_manager boolean;
+  v_existing_role text;
+  v_member_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'يجب تسجيل الدخول أولاً';
+  END IF;
+  IF p_user_id IS NULL OR p_is_active IS NULL OR p_role NOT IN ('manager', 'staff') THEN
+    RAISE EXCEPTION 'بيانات موظف الفرع غير صحيحة';
+  END IF;
+
+  SELECT b.business_id INTO v_business_id
+  FROM public.branches b
+  WHERE b.id = p_branch_id AND b.is_active = true;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'الفرع غير موجود أو غير نشط';
+  END IF;
+
+  v_is_platform_admin := COALESCE(public.is_platform_admin(), false);
+  SELECT EXISTS (
+    SELECT 1 FROM public.business_members bm
+    WHERE bm.business_id = v_business_id
+      AND bm.user_id = auth.uid()
+      AND bm.is_active = true
+      AND bm.role IN ('owner', 'admin')
+  ) INTO v_is_business_admin;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.branch_members bm
+    WHERE bm.branch_id = p_branch_id
+      AND bm.user_id = auth.uid()
+      AND bm.is_active = true
+      AND bm.role = 'manager'
+  ) INTO v_is_branch_manager;
+
+  IF NOT (v_is_platform_admin OR v_is_business_admin OR v_is_branch_manager) THEN
+    RAISE EXCEPTION 'ليست لديك صلاحية إدارة موظفي هذا الفرع';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_user_id) THEN
+    RAISE EXCEPTION 'حساب المستخدم غير موجود؛ يجب إرسال دعوة آمنة أولاً';
+  END IF;
+
+  SELECT bm.role INTO v_existing_role
+  FROM public.branch_members bm
+  WHERE bm.branch_id = p_branch_id AND bm.user_id = p_user_id;
+
+  -- A branch manager may only add/update/deactivate staff, never managers or themselves.
+  IF NOT (v_is_platform_admin OR v_is_business_admin) THEN
+    IF p_role <> 'staff' OR p_user_id = auth.uid()
+       OR v_existing_role = 'manager'
+       OR EXISTS (
+         SELECT 1 FROM public.business_members target
+         WHERE target.business_id = v_business_id
+           AND target.user_id = p_user_id
+           AND target.is_active = true
+           AND target.role IN ('owner', 'admin')
+       ) THEN
+      RAISE EXCEPTION 'مسؤول الفرع يستطيع إدارة موظفي فرعه فقط ولا يمكنه منح صلاحية مسؤول';
+    END IF;
+  END IF;
+
+  INSERT INTO public.branch_members (business_id, branch_id, user_id, role, is_active)
+  VALUES (v_business_id, p_branch_id, p_user_id, p_role, p_is_active)
+  ON CONFLICT (branch_id, user_id)
+  DO UPDATE SET role = EXCLUDED.role, is_active = EXCLUDED.is_active
+  RETURNING id INTO v_member_id;
+
+  RETURN jsonb_build_object('success', true, 'membership_id', v_member_id);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_manage_branch_member(uuid, uuid, text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.wafy_manage_branch_member(uuid, uuid, text, boolean) TO authenticated;
+
+-- 2) Add nullable branch attribution. Historical rows remain NULL and are not guessed.
+ALTER TABLE public.point_transactions
+  ADD COLUMN branch_id uuid;
+ALTER TABLE public.reward_redemptions
+  ADD COLUMN branch_id uuid;
+
+ALTER TABLE public.point_transactions
+  ADD CONSTRAINT point_transactions_branch_business_fk
+  FOREIGN KEY (branch_id, business_id)
+  REFERENCES public.branches(id, business_id)
+  ON DELETE RESTRICT;
+ALTER TABLE public.reward_redemptions
+  ADD CONSTRAINT reward_redemptions_branch_business_fk
+  FOREIGN KEY (branch_id, business_id)
+  REFERENCES public.branches(id, business_id)
+  ON DELETE RESTRICT;
+
+CREATE INDEX point_transactions_business_branch_created_idx
+  ON public.point_transactions (business_id, branch_id, created_at DESC);
+CREATE INDEX reward_redemptions_business_branch_created_idx
+  ON public.reward_redemptions (business_id, branch_id, created_at DESC);
+
+-- 3) Keep the existing increase trigger, but capture a validated branch context
+-- set only inside the branch-aware points RPC.
+CREATE OR REPLACE FUNCTION public.wafy_log_points_increase()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_branch_setting text;
+  v_branch_id uuid;
+BEGIN
+  IF NEW.points_balance > OLD.points_balance THEN
+    IF auth.uid() IS NULL THEN
+      RAISE EXCEPTION 'يجب تسجيل الدخول لتسجيل إضافة النقاط';
+    END IF;
+
+    v_branch_setting := nullif(current_setting('wafy.branch_id', true), '');
+    IF v_branch_setting IS NOT NULL THEN
+      v_branch_id := v_branch_setting::uuid;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.branches b
+        WHERE b.id = v_branch_id
+          AND b.business_id = NEW.business_id
+          AND b.is_active = true
+      ) THEN
+        RAISE EXCEPTION 'الفرع المحدد غير صالح لهذا النشاط';
+      END IF;
+    END IF;
+
+    INSERT INTO public.point_transactions (
+      business_id, branch_id, loyalty_account_id, points,
+      transaction_type, description, created_by
+    )
+    VALUES (
+      NEW.business_id, v_branch_id, NEW.id,
+      NEW.points_balance - OLD.points_balance,
+      'earn', 'إضافة نقاط', auth.uid()
+    );
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+-- 4) Branch-aware points RPC. The legacy RPC remains business-member-only;
+-- branch-only users cannot use it because they are not business_members.
+CREATE OR REPLACE FUNCTION public.wafy_adjust_points_for_branch(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_loyalty_account_id uuid,
+  p_points integer,
+  p_description text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_balance integer;
+  v_new_balance integer;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+  IF p_points IS NULL OR p_points = 0 OR p_points = -2147483648 THEN
+    RAISE EXCEPTION 'Points adjustment must be a valid non-zero integer';
+  END IF;
+  IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
+    RAISE EXCEPTION 'Not authorized for this branch';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id AND b.business_id = p_business_id AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Branch not found or inactive';
+  END IF;
+
+  SELECT la.points_balance INTO v_balance
+  FROM public.loyalty_accounts la
+  WHERE la.id = p_loyalty_account_id AND la.business_id = p_business_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Loyalty account not found';
+  END IF;
+
+  IF v_balance::bigint + p_points::bigint < 0
+     OR v_balance::bigint + p_points::bigint > 2147483647 THEN
+    RAISE EXCEPTION 'Invalid resulting points balance';
+  END IF;
+  v_new_balance := (v_balance::bigint + p_points::bigint)::integer;
+
+  PERFORM set_config('wafy.branch_id', p_branch_id::text, true);
+
+  UPDATE public.loyalty_accounts
+  SET points_balance = v_new_balance
+  WHERE id = p_loyalty_account_id AND business_id = p_business_id;
+
+  IF p_points < 0 THEN
+    INSERT INTO public.point_transactions (
+      business_id, branch_id, loyalty_account_id, points,
+      transaction_type, description, created_by
+    )
+    VALUES (
+      p_business_id, p_branch_id, p_loyalty_account_id, abs(p_points),
+      'adjustment', COALESCE(p_description, 'خصم نقاط بواسطة إدارة النشاط'), auth.uid()
+    );
+  END IF;
+
+  RETURN jsonb_build_object('success', true, 'new_balance', v_new_balance);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) TO authenticated;
+
+-- 5) Branch-aware reward redemption. Balance remains shared across all branches.
+CREATE OR REPLACE FUNCTION public.wafy_redeem_reward_for_branch(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_loyalty_account_id uuid,
+  p_reward_id uuid
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_balance integer;
+  v_cost integer;
+  v_reward_name text;
+  v_new_balance integer;
+  v_redemption_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'يجب تسجيل الدخول أولاً';
+  END IF;
+  IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
+    RAISE EXCEPTION 'ليست لديك صلاحية تنفيذ الاستبدال لهذا الفرع';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id AND b.business_id = p_business_id AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'الفرع غير موجود أو غير نشط';
+  END IF;
+
+  SELECT la.points_balance INTO v_balance
+  FROM public.loyalty_accounts la
+  WHERE la.id = p_loyalty_account_id AND la.business_id = p_business_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'حساب الولاء غير موجود لهذا النشاط';
+  END IF;
+
+  SELECT rw.points_required, rw.name INTO v_cost, v_reward_name
+  FROM public.rewards rw
+  WHERE rw.id = p_reward_id
+    AND rw.business_id = p_business_id
+    AND rw.is_active = true;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'المكافأة غير موجودة أو غير مفعلة';
+  END IF;
+  IF v_cost IS NULL OR v_cost <= 0 THEN
+    RAISE EXCEPTION 'تكلفة المكافأة غير صحيحة';
+  END IF;
+  IF v_balance < v_cost THEN
+    RAISE EXCEPTION 'رصيد النقاط غير كافٍ';
+  END IF;
+
+  v_new_balance := v_balance - v_cost;
+  PERFORM set_config('wafy.branch_id', p_branch_id::text, true);
+
+  UPDATE public.loyalty_accounts
+  SET points_balance = v_new_balance
+  WHERE id = p_loyalty_account_id AND business_id = p_business_id;
+
+  INSERT INTO public.reward_redemptions (
+    business_id, branch_id, loyalty_account_id, reward_id,
+    status, created_by, points_spent
   )
-);
+  VALUES (
+    p_business_id, p_branch_id, p_loyalty_account_id, p_reward_id,
+    'approved', auth.uid(), v_cost
+  )
+  RETURNING id INTO v_redemption_id;
 
--- Branches: all active business roles can read; staff cannot mutate branches.
+  INSERT INTO public.point_transactions (
+    business_id, branch_id, loyalty_account_id, points,
+    transaction_type, description, created_by
+  )
+  VALUES (
+    p_business_id, p_branch_id, p_loyalty_account_id, v_cost,
+    'redeem', 'استبدال مكافأة: ' || v_reward_name, auth.uid()
+  );
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'redemption_id', v_redemption_id,
+    'new_balance', v_new_balance
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) TO authenticated;
+
+-- 6) Safe customer creation for branch staff. Customers and balances remain business-wide.
+CREATE OR REPLACE FUNCTION public.wafy_branch_create_customer(
+  p_business_id uuid,
+  p_branch_id uuid,
+  p_full_name text,
+  p_phone text,
+  p_email text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_phone text;
+  v_email text;
+  v_customer_id uuid;
+  v_account_id uuid;
+  v_balance integer;
+  v_card_number text;
+  v_qr_token uuid;
+  v_match_count integer;
+  v_existing boolean := false;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'يجب تسجيل الدخول أولاً';
+  END IF;
+  IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
+    RAISE EXCEPTION 'ليست لديك صلاحية إضافة عميل لهذا الفرع';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id AND b.business_id = p_business_id AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'الفرع غير موجود أو غير نشط';
+  END IF;
+  IF NULLIF(btrim(p_full_name), '') IS NULL THEN
+    RAISE EXCEPTION 'اسم العميل مطلوب';
+  END IF;
+
+  v_phone := NULLIF(regexp_replace(COALESCE(p_phone, ''), '[^0-9+]', '', 'g'), '');
+  v_email := NULLIF(lower(btrim(COALESCE(p_email, ''))), '');
+  IF v_phone IS NULL AND v_email IS NULL THEN
+    RAISE EXCEPTION 'يجب إدخال رقم هاتف أو بريد إلكتروني لمنع تكرار العميل';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(
+    hashtext(p_business_id::text),
+    hashtext(COALESCE(v_phone, v_email))
+  );
+
+  SELECT count(DISTINCT c.id) INTO v_match_count
+  FROM public.customers c
+  WHERE c.business_id = p_business_id
+    AND (
+      (v_phone IS NOT NULL AND regexp_replace(COALESCE(c.phone, ''), '[^0-9+]', '', 'g') = v_phone)
+      OR (v_email IS NOT NULL AND lower(COALESCE(c.email, '')) = v_email)
+    );
+
+  IF v_match_count > 1 THEN
+    RAISE EXCEPTION 'رقم الهاتف والبريد يشيران إلى عميلين مختلفين؛ راجع بيانات العميل قبل المتابعة';
+  END IF;
+
+  SELECT c.id INTO v_customer_id
+  FROM public.customers c
+  WHERE c.business_id = p_business_id
+    AND (
+      (v_phone IS NOT NULL AND regexp_replace(COALESCE(c.phone, ''), '[^0-9+]', '', 'g') = v_phone)
+      OR (v_email IS NOT NULL AND lower(COALESCE(c.email, '')) = v_email)
+    )
+  ORDER BY c.created_at
+  LIMIT 1
+  FOR UPDATE;
+
+  IF v_customer_id IS NOT NULL THEN
+    v_existing := true;
+  ELSE
+    INSERT INTO public.customers (business_id, full_name, phone, email)
+    VALUES (p_business_id, btrim(p_full_name), v_phone, v_email)
+    RETURNING id INTO v_customer_id;
+  END IF;
+
+  INSERT INTO public.loyalty_accounts (business_id, customer_id, points_balance, card_number)
+  VALUES (
+    p_business_id,
+    v_customer_id,
+    0,
+    'WFY-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))
+  )
+  ON CONFLICT (business_id, customer_id) DO NOTHING;
+
+  SELECT la.id, la.points_balance, la.card_number, la.qr_token
+  INTO v_account_id, v_balance, v_card_number, v_qr_token
+  FROM public.loyalty_accounts la
+  WHERE la.business_id = p_business_id AND la.customer_id = v_customer_id;
+
+  RETURN jsonb_build_object(
+    'success', true,
+    'existing_customer', v_existing,
+    'customer_id', v_customer_id,
+    'loyalty_account_id', v_account_id,
+    'points_balance', v_balance,
+    'card_number', v_card_number,
+    'qr_token', v_qr_token
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.wafy_branch_create_customer(uuid, uuid, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.wafy_branch_create_customer(uuid, uuid, text, text, text) TO authenticated;
+
+-- 7) RLS: business owners/admins retain existing broad access. Branch-only users
+-- can read shared customer/account/reward data, but only their own branch history.
 DROP POLICY IF EXISTS branches_access ON public.branches;
-
+DROP POLICY IF EXISTS branches_read ON public.branches;
+DROP POLICY IF EXISTS branches_manage ON public.branches;
 CREATE POLICY branches_read
 ON public.branches
-FOR SELECT
-TO authenticated
+FOR SELECT TO authenticated
 USING (
   public.has_business_role(
     business_id,
     ARRAY['owner','admin','manager','staff']::text[]
   )
+  OR public.wafy_is_assigned_branch(business_id, id)
 );
-
 CREATE POLICY branches_manage
 ON public.branches
-FOR ALL
-TO authenticated
+FOR ALL TO authenticated
 USING (
   public.has_business_role(
     business_id,
@@ -116,6 +596,45 @@ WITH CHECK (
     business_id,
     ARRAY['owner','admin','manager']::text[]
   )
+);
+
+DROP POLICY IF EXISTS customers_branch_read ON public.customers;
+CREATE POLICY customers_branch_read
+ON public.customers
+FOR SELECT TO authenticated
+USING (public.wafy_is_branch_business_member(business_id));
+
+DROP POLICY IF EXISTS loyalty_branch_read ON public.loyalty_accounts;
+CREATE POLICY loyalty_branch_read
+ON public.loyalty_accounts
+FOR SELECT TO authenticated
+USING (public.wafy_is_branch_business_member(business_id));
+
+DROP POLICY IF EXISTS rewards_branch_read ON public.rewards;
+CREATE POLICY rewards_branch_read
+ON public.rewards
+FOR SELECT TO authenticated
+USING (
+  is_active = true
+  AND public.wafy_is_branch_business_member(business_id)
+);
+
+DROP POLICY IF EXISTS transactions_branch_read ON public.point_transactions;
+CREATE POLICY transactions_branch_read
+ON public.point_transactions
+FOR SELECT TO authenticated
+USING (
+  branch_id IS NOT NULL
+  AND public.wafy_is_assigned_branch(business_id, branch_id)
+);
+
+DROP POLICY IF EXISTS redemptions_branch_read ON public.reward_redemptions;
+CREATE POLICY redemptions_branch_read
+ON public.reward_redemptions
+FOR SELECT TO authenticated
+USING (
+  branch_id IS NOT NULL
+  AND public.wafy_is_assigned_branch(business_id, branch_id)
 );
 
 COMMIT;
