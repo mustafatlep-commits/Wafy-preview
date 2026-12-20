@@ -151,12 +151,12 @@ AS $function$
     );
 $function$;
 
-REVOKE ALL ON FUNCTION public.wafy_is_assigned_branch(uuid, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.wafy_is_branch_business_member(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.wafy_is_assigned_branch_manager(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_is_assigned_branch(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.wafy_is_branch_business_member(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.wafy_is_assigned_branch_manager(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wafy_is_assigned_branch_manager(uuid, uuid) TO authenticated;
-REVOKE ALL ON FUNCTION public.wafy_has_branch_access(uuid, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.wafy_can_manage_branch_members(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_has_branch_access(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.wafy_can_manage_branch_members(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wafy_is_assigned_branch(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.wafy_is_branch_business_member(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.wafy_has_branch_access(uuid, uuid) TO authenticated;
@@ -269,7 +269,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.wafy_manage_branch_member(uuid, uuid, text, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_manage_branch_member(uuid, uuid, text, boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wafy_manage_branch_member(uuid, uuid, text, boolean) TO authenticated;
 
 -- 2) Add nullable branch attribution. Historical rows remain NULL and are not guessed.
@@ -410,7 +410,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) TO authenticated;
 
 -- 5) Branch-aware reward redemption. Balance remains shared across all branches.
@@ -502,7 +502,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) TO authenticated;
 
 -- 6) Safe customer creation for branch staff. Customers and balances remain business-wide.
@@ -621,7 +621,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.wafy_branch_create_customer(uuid, uuid, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.wafy_branch_create_customer(uuid, uuid, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.wafy_branch_create_customer(uuid, uuid, text, text, text) TO authenticated;
 
 -- 7) RLS: business owners/admins retain existing broad access. Branch-only users
