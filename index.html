@@ -130,6 +130,12 @@
     <strong id="branchStaffBranchName">—</strong>
     <p id="branchStaffScope" style="margin-bottom:0">صلاحياتك مرتبطة بالفرع المحدد فقط.</p>
    </div>
+   <div id="branchStaffMembersPanel" class="panel" style="display:none;margin-top:14px">
+    <h3>موظفو الفرع</h3>
+    <p class="muted">يمكن لمسؤول الفرع إيقاف أو إعادة تفعيل الموظفين العاديين في فرعه فقط.</p>
+    <div class="tablewrap"><table class="data"><thead><tr><th>معرّف المستخدم</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="branchStaffManagedMembers"></tbody></table></div>
+    <div id="branchStaffMembersMessage" class="auth-cloud-status" role="status"></div>
+   </div>
    <div id="branchStaffInvitePanel" class="panel" style="display:none;margin-top:14px">
     <h3>دعوة موظف للفرع</h3>
     <p>يمكن لمسؤول الفرع دعوة موظفين عاديين فقط.</p>
@@ -258,6 +264,7 @@ async function loadBranchWorkspaceData(branch){
  const panel=document.getElementById('branchOperationsPanel');
  panel.style.display='block';
  document.getElementById('branchCustomerMessage').textContent='جارٍ تحميل العملاء...';
+ if(branch.role==='manager')await loadBranchStaffManagedMembers(branch.id);
  const isManager=branch.role==='manager';
  document.getElementById('branchManagerReports').style.display=isManager?'block':'none';
  const reportQueries=isManager?await Promise.all([
@@ -296,6 +303,13 @@ async function loadBranchWorkspaceData(branch){
   :'<option value="">لا توجد مكافآت مفعلة</option>';
  renderBranchCustomerBalance();
  document.getElementById('branchCustomerMessage').textContent='تم تحميل '+branchWorkspaceCustomers.length+' عميل.';
+}
+async function loadBranchStaffManagedMembers(branchId){
+ const body=document.getElementById('branchStaffManagedMembers');if(!body)return;
+ const {data,error}=await supabaseClient.from('branch_members')
+  .select('branch_id,user_id,role,is_active').eq('branch_id',branchId).order('created_at',{ascending:true});
+ if(error)throw error;
+ body.innerHTML=(data||[]).map(m=>'<tr><td dir="ltr">'+safe(m.user_id)+'</td><td>'+(m.is_active?'نشط':'موقوف')+'</td><td>'+(m.role==='staff'?'<button class="secondary" type="button" data-branch-staff-toggle="1" data-branch-id="'+safe(m.branch_id)+'" data-user-id="'+safe(m.user_id)+'" data-active="'+String(!m.is_active)+'">'+(m.is_active?'إيقاف':'إعادة تفعيل')+'</button>':'مسؤول فرع')+'</td></tr>').join('')||'<tr><td colspan="3" class="empty">لا يوجد موظفون لهذا الفرع.</td></tr>';
 }
 function renderBranchCustomerBalance(){
  const id=document.getElementById('branchCustomerSelector')?.value;
@@ -424,6 +438,7 @@ async function loadBranchStaffPortal(){
   document.getElementById('branchStaffBranchName').textContent=selected.branch.name;
   document.getElementById('branchStaffRole').textContent=selected.role==='manager'?'دورك: مسؤول فرع':'دورك: موظف فرع';
   document.getElementById('branchStaffInvitePanel').style.display=selected.role==='manager'?'block':'none';
+  document.getElementById('branchStaffMembersPanel').style.display=selected.role==='manager'?'block':'none';
   document.getElementById('branchStaffInviteResult').textContent='';
   document.getElementById('branchStaffScope').textContent=selected.role==='manager'
    ?'يمكنك إدارة موظفي هذا الفرع ومتابعة تقاريره. صلاحياتك لا تمتد إلى الفروع الأخرى.'
@@ -540,6 +555,20 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  finally{button.disabled=false;button.textContent='تفعيل الحساب';}
 });
 document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('[data-branch-staff-toggle]');if(!button)return;
+ button.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.rpc('wafy_manage_branch_member',{
+   p_branch_id:button.dataset.branchId,p_user_id:button.dataset.userId,
+   p_role:'staff',p_is_active:button.dataset.active==='true'
+  });
+  if(error)throw error;if(!data?.success)throw new Error('لم يؤكد الخادم تحديث العضوية.');
+  await loadBranchStaffManagedMembers(button.dataset.branchId);
+  document.getElementById('branchStaffMembersMessage').textContent='تم تحديث حالة الموظف.';
+ }catch(err){document.getElementById('branchStaffMembersMessage').textContent='تعذر تحديث الموظف: '+(err.message||err);}
+ finally{button.disabled=false;}
+});
 document.getElementById('platformBranchBusinessSelect')?.addEventListener('change',e=>loadBranchAdminPanel(e.target.value,'platform'));
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-branch-action]');
