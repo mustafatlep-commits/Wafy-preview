@@ -375,6 +375,7 @@ AS $function$
 DECLARE
   v_branch_setting text;
   v_branch_id uuid;
+  v_description text;
 BEGIN
   IF NEW.points_balance > OLD.points_balance THEN
     IF auth.uid() IS NULL THEN
@@ -382,6 +383,10 @@ BEGIN
     END IF;
 
     v_branch_setting := nullif(current_setting('wafy.branch_id', true), '');
+    v_description := COALESCE(
+      NULLIF(current_setting('wafy.transaction_description', true), ''),
+      'إضافة نقاط'
+    );
     IF v_branch_setting IS NOT NULL THEN
       v_branch_id := v_branch_setting::uuid;
       IF NOT EXISTS (
@@ -401,7 +406,7 @@ BEGIN
     VALUES (
       NEW.business_id, v_branch_id, NEW.id,
       NEW.points_balance - OLD.points_balance,
-      'earn', 'إضافة نقاط', auth.uid()
+      'earn', v_description, auth.uid()
     );
   END IF;
 
@@ -467,6 +472,11 @@ BEGIN
   v_new_balance := (v_balance::bigint + p_points::bigint)::integer;
 
   PERFORM set_config('wafy.branch_id', p_branch_id::text, true);
+  PERFORM set_config(
+    'wafy.transaction_description',
+    COALESCE(NULLIF(pg_catalog.btrim(p_description), ''), 'إضافة نقاط'),
+    true
+  );
 
   UPDATE public.loyalty_accounts
   SET points_balance = v_new_balance
