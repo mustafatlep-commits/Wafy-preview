@@ -139,7 +139,34 @@
     </form>
     <div id="branchStaffInviteResult" class="auth-cloud-status" role="status" aria-live="polite"></div>
    </div>
-   <div class="auth-meta" style="margin-top:14px">إضافة العملاء والنقاط والاستبدالات ستظهر بعد ربطها بدوال الفرع الآمنة. لن نستخدم شاشات الإدارة العامة لموظف الفرع.</div>
+   <div id="branchOperationsPanel" style="display:none;margin-top:16px">
+    <div class="panel">
+     <h3>إضافة عميل</h3>
+     <form id="branchCustomerForm">
+      <label>اسم العميل<input id="branchCustomerName" required maxlength="160"></label>
+      <label>رقم الهاتف<input id="branchCustomerPhone" type="tel" inputmode="tel"></label>
+      <label>البريد الإلكتروني<input id="branchCustomerEmail" type="email"></label>
+      <button class="primary" id="branchCustomerSubmit" type="submit" style="width:100%">حفظ العميل</button>
+     </form>
+     <div id="branchCustomerMessage" class="auth-cloud-status" role="status" aria-live="polite"></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+     <h3>العملاء وأرصدة النقاط</h3>
+     <label>اختيار العميل<select id="branchCustomerSelector" style="width:100%;padding:12px;border:1px solid #d5e2ed;border-radius:10px;background:#fff"></select></label>
+     <div id="branchCustomerBalance" class="auth-cloud-status" role="status" aria-live="polite"></div>
+     <form id="branchPointsForm">
+      <label>قيمة المشتريات بالجنيه<input id="branchPurchaseAmount" type="number" min="1" step="0.01" required></label>
+      <button class="primary" id="branchPointsSubmit" type="submit" style="width:100%">احتساب وإضافة النقاط</button>
+     </form>
+     <div id="branchPointsMessage" class="auth-cloud-status" role="status" aria-live="polite"></div>
+    </div>
+    <div class="panel" style="margin-top:12px">
+     <h3>استبدال مكافأة</h3>
+     <label>المكافأة<select id="branchRewardSelector" style="width:100%;padding:12px;border:1px solid #d5e2ed;border-radius:10px;background:#fff"></select></label>
+     <button class="primary" id="branchRedeemSubmit" type="button" style="width:100%;margin-top:10px">تأكيد استبدال المكافأة</button>
+     <div id="branchRedeemMessage" class="auth-cloud-status" role="status" aria-live="polite"></div>
+    </div>
+   </div>
   </div>
  </div>
 </div>
@@ -206,6 +233,43 @@ function renderCustomerPortal(cards){
  body.innerHTML=cards.map((c,i)=>`<div class="panel" style="margin-top:14px"><div class="customer-card"><div><small>WAFY · LOYALTY MEMBER</small><h2>${safe(c.customer_name||'عضو WAFY')}</h2><small>${safe(c.business_name||'')}</small><h2 style="margin-top:18px">${Number(c.points_balance||0).toLocaleString('en-US')} نقطة</h2><small>رصيدك الحالي</small><div style="margin-top:8px;font-size:12px">رقم العضوية: ${safe(c.card_number||'—')}</div></div><div class="qrbox"><div id="customerQr${i}" style="width:112px;height:112px;margin:auto"></div><small style="display:block;margin-top:6px">اعرض الكود عند الزيارة</small></div></div></div>`).join('');
  cards.forEach((c,i)=>{if(c.qr_token&&window.QRCode)new QRCode(document.getElementById('customerQr'+i),{text:c.qr_token,width:112,height:112,colorDark:'#073b67',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});});
 }
+let activeBranchContext=null;
+let branchWorkspaceCustomers=[];
+let branchWorkspaceRewards=[];
+async function loadBranchWorkspaceData(branch){
+ activeBranchContext=branch;
+ const panel=document.getElementById('branchOperationsPanel');
+ panel.style.display='block';
+ document.getElementById('branchCustomerMessage').textContent='جارٍ تحميل العملاء...';
+ const [customersResult,accountsResult,rewardsResult]=await Promise.all([
+  supabaseClient.from('customers').select('id,full_name,phone,email').eq('business_id',branch.business_id).order('created_at',{ascending:false}),
+  supabaseClient.from('loyalty_accounts').select('id,customer_id,points_balance,card_number').eq('business_id',branch.business_id),
+  supabaseClient.from('rewards').select('id,name,points_required').eq('business_id',branch.business_id).eq('is_active',true).order('points_required')
+ ]);
+ if(customersResult.error)throw customersResult.error;
+ if(accountsResult.error)throw accountsResult.error;
+ if(rewardsResult.error)throw rewardsResult.error;
+ const accountByCustomer=new Map((accountsResult.data||[]).map(a=>[a.customer_id,a]));
+ branchWorkspaceCustomers=(customersResult.data||[]).map(c=>({...c,account:accountByCustomer.get(c.id)||null})).filter(c=>c.account);
+ branchWorkspaceRewards=rewardsResult.data||[];
+ const customerSelect=document.getElementById('branchCustomerSelector');
+ customerSelect.innerHTML=branchWorkspaceCustomers.length
+  ?branchWorkspaceCustomers.map(c=>'<option value="'+safe(c.id)+'">'+safe(c.full_name)+' · '+Number(c.account.points_balance||0)+' نقطة</option>').join('')
+  :'<option value="">لا يوجد عملاء بعد</option>';
+ const rewardSelect=document.getElementById('branchRewardSelector');
+ rewardSelect.innerHTML=branchWorkspaceRewards.length
+  ?branchWorkspaceRewards.map(r=>'<option value="'+safe(r.id)+'">'+safe(r.name)+' · '+Number(r.points_required)+' نقطة</option>').join('')
+  :'<option value="">لا توجد مكافآت مفعلة</option>';
+ renderBranchCustomerBalance();
+ document.getElementById('branchCustomerMessage').textContent='تم تحميل '+branchWorkspaceCustomers.length+' عميل.';
+}
+function renderBranchCustomerBalance(){
+ const id=document.getElementById('branchCustomerSelector')?.value;
+ const customer=branchWorkspaceCustomers.find(c=>c.id===id);
+ document.getElementById('branchCustomerBalance').textContent=customer
+  ?'الرصيد الحالي: '+Number(customer.account.points_balance||0)+' نقطة · رقم البطاقة: '+(customer.account.card_number||'—')
+  :'اختر عميلًا لديه حساب ولاء.';
+}
 function isBranchInviteLink(){
  const hash=new URLSearchParams(window.location.hash.replace(/^#/,''));return hash.get('type')==='invite';
 }
@@ -243,7 +307,10 @@ async function loadBranchStaffPortal(){
    ?'يمكنك إدارة موظفي هذا الفرع ومتابعة تقاريره. صلاحياتك لا تمتد إلى الفروع الأخرى.'
    :'يمكنك العمل ضمن هذا الفرع. لا تتاح لك إدارة الموظفين أو التقارير.';
  };
- selector.onchange=renderSelected;renderSelected();
+ selector.onchange=()=>{renderSelected();const selected=available.find(x=>x.branch_id===selector.value);if(selected)loadBranchWorkspaceData(selected.branch).catch(e=>{document.getElementById('branchCustomerMessage').textContent='تعذر تحميل بيانات الفرع: '+(e.message||e);});};
+ renderSelected();
+ const initialBranch=available.find(x=>x.branch_id===selector.value)||available[0];
+ if(initialBranch)await loadBranchWorkspaceData(initialBranch.branch);
  document.getElementById('branchStaffWelcome').textContent='مرحبًا بك في WAFY';
  document.getElementById('branchInviteSetup').style.display='none';
  document.getElementById('branchStaffPortal').style.display='block';
@@ -351,6 +418,70 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  finally{button.disabled=false;button.textContent='تفعيل الحساب';}
 });
 document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
+document.getElementById('branchCustomerSelector').addEventListener('change',renderBranchCustomerBalance);
+document.getElementById('branchCustomerForm').addEventListener('submit',async e=>{
+ e.preventDefault();const b=document.getElementById('branchCustomerSubmit'),msg=document.getElementById('branchCustomerMessage');
+ if(!activeBranchContext)return;
+ const fullName=document.getElementById('branchCustomerName').value.trim();
+ const phone=document.getElementById('branchCustomerPhone').value.trim();
+ const email=document.getElementById('branchCustomerEmail').value.trim();
+ b.disabled=true;b.textContent='جارٍ الحفظ...';
+ try{
+  const {data,error}=await supabaseClient.rpc('wafy_branch_create_customer',{
+   p_business_id:activeBranchContext.business_id,p_branch_id:activeBranchContext.id,
+   p_full_name:fullName,p_phone:phone||null,p_email:email||null
+  });
+  if(error)throw error;
+  if(!data?.success)throw new Error('لم يؤكد الخادم حفظ العميل.');
+  msg.textContent=data.existing_customer?'العميل موجود بالفعل وتم استرجاع حسابه ورصيده.':'تم إنشاء العميل وحساب الولاء بنجاح.';
+  document.getElementById('branchCustomerName').value='';
+  document.getElementById('branchCustomerPhone').value='';
+  document.getElementById('branchCustomerEmail').value='';
+  await loadBranchWorkspaceData(activeBranchContext);
+ }catch(err){msg.textContent='تعذر حفظ العميل: '+(err?.message||String(err));}
+ finally{b.disabled=false;b.textContent='حفظ العميل';}
+});
+document.getElementById('branchPointsForm').addEventListener('submit',async e=>{
+ e.preventDefault();const b=document.getElementById('branchPointsSubmit'),msg=document.getElementById('branchPointsMessage');
+ const customer=branchWorkspaceCustomers.find(c=>c.id===document.getElementById('branchCustomerSelector').value);
+ const amount=Number(document.getElementById('branchPurchaseAmount').value);
+ if(!customer?.account||!activeBranchContext){msg.textContent='اختر عميلًا صالحًا أولاً.';return;}
+ if(!Number.isFinite(amount)||amount<=0){msg.textContent='أدخل قيمة مشتريات أكبر من صفر.';return;}
+ const parts=calculatePurchasePoints(amount);
+ if(!parts.points||parts.points<=0){msg.textContent='قيمة المشتريات لا تحقق قاعدة نقاط محفوظة.';return;}
+ b.disabled=true;b.textContent='جارٍ إضافة النقاط...';
+ try{
+  const description='نقاط مشتريات بقيمة '+amount.toLocaleString('en-US')+' جنيه';
+  const {data,error}=await supabaseClient.rpc('wafy_adjust_points_for_branch',{
+   p_business_id:activeBranchContext.business_id,p_branch_id:activeBranchContext.id,
+   p_loyalty_account_id:customer.account.id,p_points:parts.points,p_description:description
+  });
+  if(error)throw error;if(!data?.success)throw new Error('لم يؤكد الخادم إضافة النقاط.');
+  msg.textContent='تمت إضافة '+parts.points+' نقطة. الرصيد الجديد: '+data.new_balance+'.';
+  document.getElementById('branchPurchaseAmount').value='';
+  await loadBranchWorkspaceData(activeBranchContext);
+ }catch(err){msg.textContent='تعذر إضافة النقاط: '+(err?.message||String(err));}
+ finally{b.disabled=false;b.textContent='احتساب وإضافة النقاط';}
+});
+document.getElementById('branchRedeemSubmit').addEventListener('click',async()=>{
+ const b=document.getElementById('branchRedeemSubmit'),msg=document.getElementById('branchRedeemMessage');
+ const customer=branchWorkspaceCustomers.find(c=>c.id===document.getElementById('branchCustomerSelector').value);
+ const reward=branchWorkspaceRewards.find(r=>r.id===document.getElementById('branchRewardSelector').value);
+ if(!customer?.account||!reward||!activeBranchContext){msg.textContent='اختر العميل والمكافأة أولاً.';return;}
+ if(Number(customer.account.points_balance)<Number(reward.points_required)){msg.textContent='رصيد العميل غير كافٍ لهذه المكافأة.';return;}
+ if(!confirm('تأكيد استبدال «'+reward.name+'» مقابل '+reward.points_required+' نقطة من رصيد العميل؟'))return;
+ b.disabled=true;b.textContent='جارٍ تنفيذ الاستبدال...';
+ try{
+  const {data,error}=await supabaseClient.rpc('wafy_redeem_reward_for_branch',{
+   p_business_id:activeBranchContext.business_id,p_branch_id:activeBranchContext.id,
+   p_loyalty_account_id:customer.account.id,p_reward_id:reward.id
+  });
+  if(error)throw error;if(!data?.success)throw new Error('لم يؤكد الخادم الاستبدال.');
+  msg.textContent='تم الاستبدال بنجاح. الرصيد الجديد: '+data.new_balance+' نقطة.';
+  await loadBranchWorkspaceData(activeBranchContext);
+ }catch(err){msg.textContent='تعذر الاستبدال: '+(err?.message||String(err));}
+ finally{b.disabled=false;b.textContent='تأكيد استبدال المكافأة';}
+});
 document.getElementById('branchStaffInviteForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const selectedBranch=document.getElementById('branchStaffSelector').value;
