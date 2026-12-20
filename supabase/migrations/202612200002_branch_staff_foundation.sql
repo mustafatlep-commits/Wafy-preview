@@ -267,6 +267,15 @@ BEGIN
       AND bm.role IN ('owner', 'admin')
   ) INTO v_is_business_admin;
 
+  -- Hold the caller's manager membership stable while authorizing this change.
+  PERFORM 1
+  FROM public.branch_members own
+  WHERE own.branch_id = p_branch_id
+    AND own.user_id = auth.uid()
+    AND own.is_active = true
+    AND own.role = 'manager'
+  FOR UPDATE;
+
   SELECT EXISTS (
     SELECT 1 FROM public.branch_members bm
     WHERE bm.branch_id = p_branch_id
@@ -293,9 +302,16 @@ BEGIN
     RAISE EXCEPTION 'هذا المستخدم لديه سجل عضوية عامة في النشاط؛ لا تضفه كموظف فرع';
   END IF;
 
+  -- Serialize concurrent changes to the same branch/user assignment.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtext(p_branch_id::text),
+    pg_catalog.hashtext(p_user_id::text)
+  );
+
   SELECT bm.role INTO v_existing_role
   FROM public.branch_members bm
-  WHERE bm.branch_id = p_branch_id AND bm.user_id = p_user_id;
+  WHERE bm.branch_id = p_branch_id AND bm.user_id = p_user_id
+  FOR UPDATE;
 
   -- A branch manager may only add/update/deactivate staff, never managers or themselves.
   IF NOT (v_is_platform_admin OR v_is_business_admin) THEN
