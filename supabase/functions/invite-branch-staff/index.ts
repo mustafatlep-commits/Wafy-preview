@@ -87,6 +87,25 @@ Deno.serve(async (req: Request) => {
       return json(401, { error: "Invalid or expired session" }, origin);
     }
 
+
+    let createdPendingUserId: string | null = null;
+    const cleanupCreatedPendingUser = async () => {
+      if (!createdPendingUserId) return;
+      const pendingId = createdPendingUserId;
+      const { error } = await adminClient.auth.admin.deleteUser(pendingId);
+      if (!error) createdPendingUserId = null;
+    };
+    const consumeInviteLimit = async (scope: string, subject: string, limit: number) => {
+      const { data, error } = await adminClient.rpc("wafy_consume_invitation_rate_limit", {
+        p_scope: scope,
+        p_subject: subject,
+        p_limit: limit,
+        p_window_seconds: 3600,
+      });
+      if (error) throw new Error("Invitation rate-limit service is unavailable");
+      return data === true;
+    };
+
     const payload = await req.json();
     const branchId = typeof payload?.branch_id === "string" ? payload.branch_id : "";
     const email = typeof payload?.email === "string"
@@ -144,6 +163,17 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Branch managers can invite staff only" }, origin);
     }
 
+ 
+    // Persistent server-side throttles: 10 invitations per inviter/hour and
+    // 3 attempts for the same target email/hour. Fail closed if SQL migration
+    // has not yet been applied.
+    if (!await consumeInviteLimit("branch_inviter", caller.id, 10)) {
+      return json(429, { error: "Invitation limit reached for this account. Try again later." }, origin);
+    }
+    if (!await consumeInviteLimit("branch_target", email, 3)) {
+      return json(429, { error: "This email has received too many invitations. Try again later." }, origin);
+    }
+
     // Resolve the account without sending mail yet. Creating an unconfirmed Auth
     // user does not send an email; branch membership is committed before invitation.
     let targetUser: { id: string; email?: string; email_confirmed_at?: string | null; phone_confirmed_at?: string | null; confirmed_at?: string | null } | null = null;
@@ -192,6 +222,7 @@ Deno.serve(async (req: Request) => {
           error: "Could not prepare the invited account. Retry the invitation; no email was sent.",
         }, origin);
       }
+      createdPendingUserId = created.user.id;
       targetUser = {
         id: created.user.id,
         email: created.user.email ?? email,
@@ -209,9 +240,11 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", targetUser.id)
       .maybeSingle();
     if (existingMembershipError) {
+      await cleanupCreatedPendingUser();
       return json(500, { error: "Could not verify the invited account's business access" }, origin);
     }
     if (existingBusinessMembership) {
+      await cleanupCreatedPendingUser();
       return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff" }, origin);
     }
 
@@ -223,6 +256,7 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .maybeSingle();
     if (existingBusinessBranchMembershipError) {
+      await cleanupCreatedPendingUser();
       return json(500, { error: "Could not verify the invited account's existing branch access" }, origin);
     }
 
@@ -243,6 +277,7 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", targetUser.id)
       .maybeSingle();
     if (previousMembershipError) {
+      await cleanupCreatedPendingUser();
       return json(500, { error: "Could not inspect the account's existing branch assignment" }, origin);
     }
     if (isBranchManager && !isPlatformAdmin && !isBusinessAdmin &&
@@ -263,6 +298,7 @@ Deno.serve(async (req: Request) => {
     );
 
     if (rpcError || !rpcData?.success) {
+      await cleanupCreatedPendingUser();
       return json(409, {
         error: "The account could not be assigned to this branch. No invitation email was sent.",
         invitation_sent: false,
@@ -295,6 +331,7 @@ Deno.serve(async (req: Request) => {
       membership: rpcData,
     }, origin);
   } catch (_error) {
+    try { await cleanupCreatedPendingUser(); } catch (_cleanupError) { /* retain original failure */ }
     return json(400, { error: "Invalid request or invitation could not be processed" }, origin);
   }
 });
