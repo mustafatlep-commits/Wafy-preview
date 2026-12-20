@@ -46,6 +46,15 @@ Deno.serve(async (req: Request) => {
     let createdPendingOwnerId: string | null = null;
     const cleanupCreatedPendingOwner = async () => {
       if (!createdPendingOwnerId) return;
+      // Preserve the account if the business/owner membership may already
+      // have committed despite an interrupted RPC response.
+      const { data: membership, error: membershipCheckError } = await adminClient
+        .from("business_members").select("id")
+        .eq("user_id", createdPendingOwnerId).limit(1).maybeSingle();
+      if (membershipCheckError || membership) {
+        createdPendingOwnerId = null;
+        return;
+      }
       const pendingId = createdPendingOwnerId;
       const { error } = await adminClient.auth.admin.deleteUser(pendingId);
       if (!error) createdPendingOwnerId = null;
@@ -158,6 +167,10 @@ Deno.serve(async (req: Request) => {
         invitation_sent: false,
       }, origin);
     }
+
+    // The business and owner membership are committed. Keep the Auth account
+    // even if invitation email delivery later fails or returns ambiguously.
+    createdPendingOwnerId = null;
 
     if (needsInvitation) {
       const redirectTo = new URL(APP_URL);
