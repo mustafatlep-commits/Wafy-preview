@@ -839,7 +839,13 @@ async function shareCustomerCard(){
   ctx.fillStyle=bg;ctx.fillRect(0,0,1000,600);
   ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.arc(940,45,230,0,Math.PI*2);ctx.fill();
   const registeredAt=formatDateOnly(c.created);
-  const businessName=(state.businessProfile&&state.businessProfile.name)||state.business||'';
+  let businessName=state.business||'';
+  if(supabaseClient&&cloudBusinessId){
+   const businessResult=await supabaseClient.from('businesses').select('name').eq('id',cloudBusinessId).maybeSingle();
+   if(businessResult.error)throw businessResult.error;
+   businessName=businessResult.data?.name||businessName;
+   if(businessName)state.business=businessName;
+  }
   ctx.fillStyle='#d1edf6';ctx.font='bold 30px Tahoma,Arial';ctx.textAlign='left';ctx.direction='ltr';ctx.fillText('WAFY · LOYALTY MEMBER',55,75);
   ctx.fillStyle='#d1edf6';ctx.font='26px Tahoma,Arial';ctx.textAlign='right';ctx.direction='rtl';ctx.fillText(businessName,925,105,500);
   ctx.fillStyle='#ffffff';ctx.font='25px Tahoma,Arial';ctx.fillText('اسم العميل',925,195);
