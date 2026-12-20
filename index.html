@@ -99,9 +99,41 @@
     <section class="landing-bottom"><div><h2>ابدأ استخدام WAFY</h2><p>ادخل إلى حسابك وتابع بطاقتك أو أدر برنامج الولاء لنشاطك.</p></div><button type="button" class="landing-primary" id="landingBottomLogin">الدخول إلى المنصة ←</button></section>
   </main><footer class="landing-footer">© WAFY · منصة الولاء والمكافآت</footer>
 </div>
-<div class="auth-gate" id="authGate" style="display:none"><div class="auth-card"><div class="brand" style="margin-bottom:18px"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Cloud sign-in · WAFY 1.0 Email Test</small></div></div><h2>تسجيل دخول الإدارة</h2><p>اختر لوحة التحكم، ثم استخدم البريد الإلكتروني وكلمة المرور المسجلين بالفعل.</p><div class="profile-actions" style="margin:12px 0"><button type="button" class="primary" id="platformLoginMode">دخول إدارة المنصة</button><button type="button" class="secondary" id="businessLoginMode">دخول إدارة المعمل</button></div><form id="authForm"><label>البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" required></label><label>كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="primary" id="authSubmit" type="submit" style="width:100%">تسجيل الدخول</button></form><div class="auth-cloud-status" id="authCloudStatus" role="status" aria-live="polite">جارٍ تهيئة الاتصال الآمن...</div><div class="auth-error" id="authError" role="alert"></div><button type="button" class="secondary" id="customerModeBtn" style="width:100%;margin-top:12px">أنا عميل وأريد الدخول بالبريد الإلكتروني</button>
+<div class="auth-gate" id="authGate" style="display:none"><div class="auth-card"><div class="brand" style="margin-bottom:18px"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Cloud sign-in · WAFY 1.0 Email Test</small></div></div><h2>تسجيل دخول الإدارة</h2><p>اختر لوحة التحكم، ثم استخدم البريد الإلكتروني وكلمة المرور المسجلين بالفعل.</p><div class="profile-actions" style="margin:12px 0"><button type="button" class="primary" id="platformLoginMode">دخول إدارة المنصة</button><button type="button" class="secondary" id="businessLoginMode">دخول إدارة المعمل</button><button type="button" class="secondary" id="branchStaffLoginMode">دخول موظفي الفروع</button></div><form id="authForm"><label>البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" required></label><label>كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="primary" id="authSubmit" type="submit" style="width:100%">تسجيل الدخول</button></form><div class="auth-cloud-status" id="authCloudStatus" role="status" aria-live="polite">جارٍ تهيئة الاتصال الآمن...</div><div class="auth-error" id="authError" role="alert"></div><button type="button" class="secondary" id="customerModeBtn" style="width:100%;margin-top:12px">أنا عميل وأريد الدخول بالبريد الإلكتروني</button>
 <div id="customerOtpBox" style="display:none;margin-top:14px"><p>أدخل البريد الإلكتروني المسجل لدى المعمل. سنرسل لك رابط دخول على بريدك، بدون SMS.</p><label>البريد الإلكتروني<input id="customerEmail" type="email" autocomplete="email" placeholder="name@example.com"></label><button class="primary" id="sendCustomerOtp" type="button" style="width:100%">إرسال رابط الدخول</button><div id="customerOtpVerify" style="display:none;font-size:12px;line-height:1.7;color:#087f82;margin-top:10px">تم إرسال رابط الدخول. افتح بريدك واضغط على الرابط، وسيتم فتح بطاقة WAFY تلقائياً.</div><button class="secondary" id="backToStaffLogin" type="button" style="width:100%;margin-top:8px">العودة لدخول الإدارة</button></div>
 <div class="auth-meta">لن يتم إنشاء حساب جديد من هذه الشاشة. لا تشارك كلمة المرور أو مفاتيح سرية مع أي شخص.</div><button type="button" class="secondary" id="backToLanding" style="width:100%;margin-top:10px">العودة للصفحة الرئيسية</button></div></div>
+<div id="branchInviteSetup" style="display:none;position:fixed;inset:0;z-index:20003;background:#f3f8fc;overflow:auto;padding:22px">
+ <div class="panel" style="max-width:480px;margin:40px auto">
+  <div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Branch staff invitation</small></div></div>
+  <h2>تفعيل حساب موظف الفرع</h2>
+  <p>أنشئ كلمة مرور لحسابك لإكمال قبول الدعوة.</p>
+  <form id="branchInvitePasswordForm">
+   <label>كلمة المرور الجديدة<input id="branchInvitePassword" type="password" minlength="8" autocomplete="new-password" required></label>
+   <label>تأكيد كلمة المرور<input id="branchInvitePasswordConfirm" type="password" minlength="8" autocomplete="new-password" required></label>
+   <button class="primary" id="branchInvitePasswordSubmit" type="submit" style="width:100%">تفعيل الحساب</button>
+  </form>
+  <div id="branchInviteMessage" class="auth-error" role="status" aria-live="polite"></div>
+ </div>
+</div>
+<div id="branchStaffPortal" style="display:none;position:fixed;inset:0;z-index:20002;background:#f3f8fc;overflow:auto;padding:22px">
+ <div style="max-width:680px;margin:25px auto">
+  <div class="panel">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Branch workspace</small></div></div>
+    <button class="secondary" id="branchStaffLogout" type="button">خروج</button>
+   </div>
+   <h2 id="branchStaffWelcome">مساحة عمل الفرع</h2>
+   <p>أنت مسجل كعضو في الفروع التالية. اختر الفرع الذي تعمل به.</p>
+   <label>الفرع<select id="branchStaffSelector" style="width:100%;padding:12px;border:1px solid #d5e2ed;border-radius:10px;background:#fff"></select></label>
+   <div id="branchStaffRole" class="auth-cloud-status" role="status" aria-live="polite"></div>
+   <div class="panel" style="margin-top:14px;background:#f8fbfe">
+    <strong id="branchStaffBranchName">—</strong>
+    <p id="branchStaffScope" style="margin-bottom:0">صلاحياتك مرتبطة بالفرع المحدد فقط.</p>
+   </div>
+   <div class="auth-meta" style="margin-top:14px">واجهة الموظف الأساسية قيد الاستكمال. لن تظهر هنا بيانات أو تقارير خارج نطاق الفروع المسندة إليك.</div>
+  </div>
+ </div>
+</div>
 <div id="customerPortal" style="display:none;position:fixed;inset:0;z-index:20001;background:#f3f8fc;overflow:auto;padding:22px"><div style="max-width:620px;margin:25px auto"><div class="panel"><div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">بطاقات الولاء الخاصة بك</small></div></div><div id="customerCardsContent" style="margin-top:20px"></div><button id="customerPortalLogout" class="secondary" style="margin-top:18px">تسجيل الخروج</button></div></div></div>
 
 <div class="app" style="display:none"><aside class="sidebar"><div class="brand"><div class="brandmark">W</div><div><strong>WAFY</strong><small>Loyalty Rewards Platform</small></div></div><button class="tenant" id="openBusinessProfile" style="text-align:right;color:white;cursor:pointer"><span>النشاط الحالي · ملف المعمل</span><b id="tenantName">معمل الشفاء للتحاليل الطبية</b></button><nav class="nav"><button class="active" data-page="dashboard">♛ &nbsp; Super Admin</button><button data-page="platform-overview" id="platformNav" style="display:none">⌂ &nbsp; الرئيسية</button><button data-page="platform-businesses" style="display:none">＋ &nbsp; إضافة نشاط جديد</button><button data-page="platform-members" style="display:none">♙ &nbsp; المشاركون</button><button data-page="platform-subscriptions" style="display:none">▤ &nbsp; الاشتراكات</button><button data-page="platform-reports" style="display:none">▥ &nbsp; التقارير والمدفوعات</button><button data-page="platform-audit" style="display:none">◷ &nbsp; سجل العمليات</button><button data-page="admins">♙ &nbsp; المديرون المساعدون</button><button data-page="customers">♙ &nbsp; العملاء</button><button data-page="rewards">✧ &nbsp; المكافآت</button><button data-page="redemptions">▤ &nbsp; سجل الاستبدال</button><button data-page="card">▦ &nbsp; بطاقة العميل</button><button data-page="scanner">📷 &nbsp; مسح QR</button><button data-page="profile">♙ &nbsp; ملف العميل</button><button data-page="business">🏥 &nbsp; ملف المعمل</button><button data-page="settings">⚙ &nbsp; الإعدادات</button></nav><div class="sidefoot">WAFY 0.9<br>تسجيل دخول ومزامنة سحابية تجريبية</div></aside>
