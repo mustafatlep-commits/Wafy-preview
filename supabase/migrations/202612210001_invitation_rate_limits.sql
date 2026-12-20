@@ -29,7 +29,7 @@ DECLARE
   v_started_at timestamptz;
   v_attempt_count integer;
 BEGIN
-  IF auth.role() <> 'service_role' THEN
+  IF COALESCE(auth.role(), '') <> 'service_role' THEN
     RAISE EXCEPTION 'Service role required';
   END IF;
   IF NULLIF(btrim(p_scope), '') IS NULL
@@ -62,6 +62,10 @@ BEGIN
     updated_at = pg_catalog.now()
   RETURNING window_started_at, attempt_count
   INTO v_started_at, v_attempt_count;
+
+  -- Bound storage growth; expired buckets are no longer useful for throttling.
+  DELETE FROM public.wafy_invitation_rate_limits
+  WHERE updated_at < pg_catalog.now() - interval '7 days';
 
   RETURN v_attempt_count <= p_limit;
 END;
