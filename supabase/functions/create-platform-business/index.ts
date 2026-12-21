@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
 
     const ownerInviteUrl = new URL(APP_URL);
     ownerInviteUrl.searchParams.set("wafy_flow", "business_owner_invite");
-    if (!targetUser || resendExistingPendingInvite) {
+    if (!targetUser) {
       const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
         data: { wafy_invitation: "business_owner" },
         redirectTo: ownerInviteUrl.toString(),
@@ -200,13 +200,33 @@ Deno.serve(async (req: Request) => {
       }, origin);
     }
 
-    // Invitation was sent through the Auth Admin API before creating the
-    // business. If the database call fails, retain the invited account; a retry
-    // can safely resend the invitation to the same unlinked WAFY pending account.
+    // For an existing pending WAFY owner, commit or recover the business
+    // first, then resend the invitation. A mail-provider/Auth error can no
+    // longer hide a successfully created business from the retry path.
+    if (resendExistingPendingInvite) {
+      const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
+        data: { wafy_invitation: "business_owner" },
+        redirectTo: ownerInviteUrl.toString(),
+      });
+      if (inviteError || !invited.user || invited.user.id !== targetUser.id) {
+        return json(200, {
+          success: true,
+          business_created: true,
+          business_id: created.business_id,
+          invitation_sent: false,
+          invitation_pending: true,
+          replayed: created.replayed === true,
+          warning: "تم إنشاء النشاط وربط صاحبه بالفعل، لكن تعذرت إعادة إرسال الدعوة. أعد المحاولة بنفس البيانات بعد مراجعة إعدادات البريد؛ لن يتم إنشاء نشاط آخر.",
+        }, origin);
+      }
+      invitationSent = true;
+    }
+
     return json(200, {
       success: true,
       business_id: created.business_id,
       invitation_sent: invitationSent,
+      invitation_pending: needsInvitation && !invitationSent,
       owner_account_exists: !needsInvitation,
       replayed: created.replayed === true,
     }, origin);
