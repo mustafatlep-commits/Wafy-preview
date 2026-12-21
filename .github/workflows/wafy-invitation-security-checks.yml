@@ -23,6 +23,7 @@ on:
       - feature/pending-invitation-management
       - security/atomic-invitation-revocation
       - security/atomic-invitation-issuance-and-role-locks
+      - security/invitation-delivery-recovery-hardening
   push:
     branches:
       - feature/branch-staff-foundation
@@ -38,6 +39,7 @@ on:
       - security/invitation-issuance-and-acceptance-ui
       - feature/pending-invitation-management
       - security/atomic-invitation-issuance-and-role-locks
+      - security/invitation-delivery-recovery-hardening
 
 jobs:
   app-js-syntax:
@@ -118,7 +120,7 @@ jobs:
               for forbidden in ["createUser(", '.from("branch_members").upsert', "wafy_platform_create_business"]:
                   if forbidden in source:
                       raise SystemExit(f"{label} issuer performs a pre-acceptance grant: {forbidden}")
-              for required in ['wafy_issue_pending_invitation', "crypto.subtle.digest", "wafy_consume_invitation_rate_limit", "inviteUserByEmail", "requires_password_setup"]:
+              for required in ['wafy_issue_pending_invitation', 'wafy_activate_pending_invitation', "crypto.subtle.digest", "wafy_consume_invitation_rate_limit", "inviteUserByEmail", "requires_password_setup"]:
                   if required not in source:
                       raise SystemExit(f"{label} issuer is missing {required}")
 
@@ -140,13 +142,13 @@ jobs:
           password_update = app.find("auth.updateUser({password})")
           if acceptance_call < 0 or password_update < 0 or acceptance_call > password_update:
               raise SystemExit("New-account UI must accept the invitation before updating the password")
-          for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation", "wafy_password_setup_pending"]:
+          for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation", "wafy_password_setup_pending", "localStorage.setItem('wafy_password_setup_pending','1')", "resetPasswordForEmail"]:
               if required not in app:
                   raise SystemExit(f"Invitation UI is missing {required}")
           if "invite.setPassword" in app or "wafy_set_password" in app:
               raise SystemExit("Password setup must be driven by the server-side invitation record, not URL flags")
 
-          for required in ['auth.getUser()', '"list_branch"', '"list_owner"', '"revoke"', 'accepted_at', 'revoked_at', 'platform_admins', 'branch_members']:
+          for required in ['auth.getUser()', '"list_branch"', '"list_owner"', '"revoke"', 'accepted_at', 'revoked_at', 'platform_admins', 'branch_members', 'delivery_confirmed_at', 'branch.is_active']:
               if required not in management:
                   raise SystemExit(f"Invitation management endpoint is missing {required}")
           if '.from("wafy_pending_invitations")' not in management or 'wafy_revoke_pending_invitation' not in management:
@@ -155,6 +157,10 @@ jobs:
           for required in ["FOR UPDATE", "auth.role()", "service_role", "platform_admins", "business_members", "branch_members", "accepted_at", "revoked_at"]:
               if required not in revoke_migration:
                   raise SystemExit(f"Atomic revocation migration is missing {required}")
+          delivery = Path("supabase/migrations/202612210010_invitation_delivery_recovery.sql").read_text(encoding="utf-8")
+          for required in ["delivery_confirmed_at", "wafy_activate_pending_invitation", "pg_advisory_xact_lock", "REVOKE ALL", "TO service_role"]:
+              if required not in delivery:
+                  raise SystemExit(f"Invitation delivery migration is missing {required}")
           atomic_issue = Path("supabase/migrations/202612210009_atomic_invitation_issuance_and_role_locks.sql").read_text(encoding="utf-8")
           for required in ["pg_advisory_xact_lock", "wafy_issue_pending_invitation", "revoked_at", "token_hash", "service_role"]:
               if required not in atomic_issue:
@@ -184,18 +190,7 @@ jobs:
           from pathlib import Path
           from pglast import parse_sql
 
-          paths = [
-              Path("supabase/migrations/202612200002_branch_staff_foundation.sql"),
-              Path("supabase/migrations/202612210001_invitation_rate_limits.sql"),
-              Path("supabase/migrations/202612210002_platform_create_business_owner_id.sql"),
-              Path("supabase/migrations/202612210003_branch_ledger_write_hardening.sql"),
-              Path("supabase/migrations/202612210004_platform_admin_point_rules.sql"),
-              Path("supabase/migrations/202612210005_secure_branch_membership_assignment.sql"),
-              Path("supabase/migrations/202612210006_idempotent_branch_loyalty_operations.sql"),
-              Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql"),
-              Path("supabase/migrations/202612210008_atomic_invitation_revocation.sql"),
-              Path("supabase/migrations/202612210009_atomic_invitation_issuance_and_role_locks.sql"),
-          ]
+          paths = sorted(Path("supabase/migrations").glob("2026122*.sql"))
           for migration_path in paths:
               parse_sql(migration_path.read_text(encoding="utf-8"))
               print(f"SQL syntax OK: {migration_path}")
