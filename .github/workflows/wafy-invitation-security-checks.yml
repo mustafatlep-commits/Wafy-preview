@@ -6,9 +6,12 @@ on:
       - main
       - feature/branch-staff-foundation
       - fix/invitation-cleanup-rate-limits
+      - fix/platform-create-business-owner-id
+      - fix/ledger-write-hardening
   push:
     branches:
       - feature/branch-staff-foundation
+      - fix/ledger-write-hardening
 
 jobs:
   edge-types:
@@ -41,6 +44,7 @@ jobs:
               Path("supabase/migrations/202612200002_branch_staff_foundation.sql"),
               Path("supabase/migrations/202612210001_invitation_rate_limits.sql"),
               Path("supabase/migrations/202612210002_platform_create_business_owner_id.sql"),
+              Path("supabase/migrations/202612210003_branch_ledger_write_hardening.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
