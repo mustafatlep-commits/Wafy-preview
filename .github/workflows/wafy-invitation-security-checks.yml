@@ -16,6 +16,7 @@ on:
       - fix/loyalty-retry-recovery
       - fix/auth-invitation-lifecycle
       - fix/require-branch-invitation-consent
+      - security/fail-closed-unverified-invitations
   push:
     branches:
       - feature/branch-staff-foundation
@@ -26,6 +27,7 @@ on:
       - fix/loyalty-retry-recovery
       - fix/auth-invitation-lifecycle
       - fix/require-branch-invitation-consent
+      - security/fail-closed-unverified-invitations
 jobs:
   app-js-syntax:
     runs-on: ubuntu-latest
