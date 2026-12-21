@@ -49,25 +49,6 @@ Deno.serve(async (req: Request) => {
   // Fail closed before creating an Auth user or changing membership if the
   // callback URL is not the one application origin/path this function serves.
   let inviteBaseUrl: URL;
-    let createdPendingUserId: string | null = null;
-    let pendingBranchId: string | null = null;
-    const cleanupCreatedPendingUser = async () => {
-      if (!createdPendingUserId) return;
-      // Never delete an Auth user if the branch assignment may already have
-      // committed (for example, if the RPC response was interrupted).
-      if (pendingBranchId) {
-        const { data: assignment, error: assignmentCheckError } = await adminClient
-          .from("branch_members").select("user_id")
-          .eq("branch_id", pendingBranchId).eq("user_id", createdPendingUserId).maybeSingle();
-        if (assignmentCheckError || assignment) {
-          createdPendingUserId = null;
-          return;
-        }
-      }
-      const pendingId = createdPendingUserId;
-      const { error } = await adminClient.auth.admin.deleteUser(pendingId);
-      if (!error) createdPendingUserId = null;
-    };
     const consumeInviteLimit = async (scope: string, subject: string, limit: number) => {
       const { data, error } = await adminClient.rpc("wafy_consume_invitation_rate_limit", {
         p_scope: scope,
@@ -125,7 +106,6 @@ Deno.serve(async (req: Request) => {
       ? payload.email.trim().toLowerCase()
       : "";
     const requestedRole = payload?.role;
-    pendingBranchId = branchId;
 
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -190,7 +170,7 @@ Deno.serve(async (req: Request) => {
 
     // Resolve the account without sending mail yet. Creating an unconfirmed Auth
     // user does not send an email; branch membership is committed before invitation.
-    let targetUser: { id: string; email?: string; email_confirmed_at?: string | null; phone_confirmed_at?: string | null; confirmed_at?: string | null } | null = null;
+    let targetUser: { id: string; email?: string; email_confirmed_at?: string | null; phone_confirmed_at?: string | null; confirmed_at?: string | null; user_metadata?: Record<string, unknown> } | null = null;
     let userListComplete = false;
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await adminClient.auth.admin.listUsers({
@@ -208,6 +188,7 @@ Deno.serve(async (req: Request) => {
           email_confirmed_at: match.email_confirmed_at ?? null,
           phone_confirmed_at: match.phone_confirmed_at ?? null,
           confirmed_at: match.confirmed_at ?? null,
+          user_metadata: match.user_metadata ?? {},
         };
         break;
       }
@@ -224,26 +205,61 @@ Deno.serve(async (req: Request) => {
       targetUser &&
       (targetUser.confirmed_at || targetUser.email_confirmed_at || targetUser.phone_confirmed_at)
     );
+    let invitationSent = false;
     let invitationNeeded = !targetIsConfirmed;
-    if (!targetUser) {
-      const { data: created, error: createError } = await adminClient.auth.admin.createUser({
-        email,
-        email_confirm: false,
-        user_metadata: { wafy_invitation: "branch_staff" },
-      });
-      if (createError || !created.user) {
+
+    // A previous WAFY version could leave an unconfirmed account by calling
+    // createUser() before inviteUserByEmail(). Only replace that known orphan
+    // when it has no business-wide or branch memberships anywhere.
+    if (targetUser && !targetIsConfirmed) {
+      if (targetUser.user_metadata?.wafy_invitation !== "branch_staff") {
         return json(409, {
-          error: "Could not prepare the invited account. Retry the invitation; no email was sent.",
+          error: "This email belongs to an existing unconfirmed account. Resolve its pending invitation before assigning branch access.",
+          invitation_sent: false,
         }, origin);
       }
-      createdPendingUserId = created.user.id;
+      const [allBusinessMemberships, allBranchMemberships] = await Promise.all([
+        adminClient.from("business_members").select("id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("branch_members").select("id").eq("user_id", targetUser.id).limit(1),
+      ]);
+      if (allBusinessMemberships.error || allBranchMemberships.error) {
+        return json(500, { error: "Could not safely inspect the pending account's memberships" }, origin);
+      }
+      if (allBusinessMemberships.data?.length || allBranchMemberships.data?.length) {
+        return json(409, {
+          error: "This account already has a WAFY membership and a pending invitation. Do not recreate it; resolve or resend its existing invitation first.",
+          invitation_sent: false,
+        }, origin);
+      }
+      const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetUser.id);
+      if (deleteError) {
+        return json(409, { error: "Could not safely replace the incomplete WAFY invitation" }, origin);
+      }
+      targetUser = null;
+    }
+
+    if (!targetUser) {
+      const inviteUrl = new URL(inviteBaseUrl.toString());
+      inviteUrl.searchParams.set("wafy_flow", "branch_invite");
+      const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+        data: { wafy_invitation: "branch_staff" },
+        redirectTo: inviteUrl.toString(),
+      });
+      if (inviteError || !invited.user) {
+        return json(409, {
+          error: "Supabase Auth could not send the invitation or create its pending account. No branch access was granted.",
+          invitation_sent: false,
+        }, origin);
+      }
       targetUser = {
-        id: created.user.id,
-        email: created.user.email ?? email,
-        email_confirmed_at: created.user.email_confirmed_at ?? null,
-        phone_confirmed_at: created.user.phone_confirmed_at ?? null,
-        confirmed_at: created.user.confirmed_at ?? null,
+        id: invited.user.id,
+        email: invited.user.email ?? email,
+        email_confirmed_at: invited.user.email_confirmed_at ?? null,
+        phone_confirmed_at: invited.user.phone_confirmed_at ?? null,
+        confirmed_at: invited.user.confirmed_at ?? null,
+        user_metadata: invited.user.user_metadata ?? {},
       };
+      invitationSent = true;
       invitationNeeded = true;
     }
 
@@ -254,7 +270,6 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", targetUser.id)
       .maybeSingle();
     if (existingMembershipError) {
-      await cleanupCreatedPendingUser();
       return json(500, { error: "Could not verify the invited account's business access" }, origin);
     }
     if (existingBusinessMembership) {
@@ -329,37 +344,16 @@ Deno.serve(async (req: Request) => {
       membership_id: assignedMembership.id,
     };
 
-    // The branch assignment is committed. From this point onward the pending
-    // Auth user must be retained even if email delivery is ambiguous.
-    createdPendingUserId = null;
-
-    if (invitationNeeded) {
-      const inviteUrl = new URL(inviteBaseUrl.toString());
-      inviteUrl.searchParams.set("wafy_flow", "branch_invite");
-      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
-        redirectTo: inviteUrl.toString(),
-      });
-
-      if (inviteError) {
-        // Keep the authorized assignment: an email provider/network error can
-        // be ambiguous, and the invite may have been delivered despite the error.
-        // A retry safely issues a fresh invite to the same unconfirmed account.
-        return json(200, {
-          success: true,
-          invitation_sent: "unknown",
-          assignment_ready: true,
-          warning: "تم تعيين الموظف للفرع، لكن تعذر تأكيد وصول رسالة الدعوة. راجع إعدادات البريد ثم أعد المحاولة عند الحاجة.",
-        }, origin);
-      }
-    }
-
+    // The invite API has already created the Auth user and accepted the
+    // invitation email before membership assignment. Never delete that account
+    // if assignment fails: the recipient may already have received the link.
     return json(200, {
       success: true,
-      invitation_sent: invitationNeeded,
+      invitation_sent: invitationSent,
+      invitation_pending: invitationNeeded,
       membership: rpcData,
     }, origin);
   } catch (_error) {
-    try { await cleanupCreatedPendingUser(); } catch (_cleanupError) { /* retain original failure */ }
     return json(400, { error: "Invalid request or invitation could not be processed" }, origin);
   }
 });
