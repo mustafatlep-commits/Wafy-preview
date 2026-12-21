@@ -709,35 +709,29 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  message.style.display='block';
  if(password.length<8){message.textContent='كلمة المرور يجب ألا تقل عن 8 أحرف.';return;}
  if(password!==confirm){message.textContent='كلمتا المرور غير متطابقتين.';return;}
- const invite=getWafyInvitationParams();
- if(!invite.id||!invite.token){message.textContent='رابط الدعوة غير مكتمل. اطلب رابطًا جديدًا.';return;}
- button.disabled=true;button.textContent='جارٍ التحقق وتفعيل الحساب...';
+ if(sessionStorage.getItem('wafy_password_setup_pending')!=='1'){
+  message.textContent='لا توجد دعوة تتطلب إعداد كلمة مرور. ارجع إلى شاشة تسجيل الدخول.';
+  return;
+ }
+ button.disabled=true;button.textContent='جارٍ حفظ كلمة المرور...';
  branchInviteCompletionInProgress=true;
- let acceptedMode=null,passwordError=null;
  try{
   const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError)throw sessionError;
-  if(!sessionData.session?.user?.email)throw new Error('افتح رابط التحقق من البريد أولاً ثم ارجع لإعداد كلمة المرور.');
-  const {data:accepted,error:acceptError}=await supabaseClient.functions.invoke('accept-wafy-invitation',{
-   body:{invitation_id:invite.id,token:invite.token}
-  });
-  if(acceptError)throw acceptError;
-  if(!accepted?.success||!['branch_staff','business_owner'].includes(accepted.invitation_type))
-   throw new Error(accepted?.error||'لم يؤكد الخادم قبول الدعوة.');
-  acceptedMode=accepted.invitation_type==='business_owner'?'business_owner':'branch_staff';
-  staffLoginMode=acceptedMode;localStorage.setItem('wafy_staff_login_mode',acceptedMode);
-  clearWafyInvitationFromUrl();
+  if(!sessionData.session?.user?.email)throw new Error('يجب أن تكون مسجلاً بالحساب الذي قبل الدعوة.');
   const {error:passwordUpdateError}=await supabaseClient.auth.updateUser({password});
-  if(passwordUpdateError)passwordError=passwordUpdateError;
-  message.textContent='تم قبول الدعوة والتحقق من الحساب. جارٍ فتح مساحة العمل...';
+  if(passwordUpdateError)throw passwordUpdateError;
+  sessionStorage.removeItem('wafy_password_setup_pending');
+  const mode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':'branch_staff';
+  message.textContent='تم حفظ كلمة المرور. جارٍ فتح مساحة العمل...';
+  branchInviteCompletionInProgress=false;
+  const {data:afterSession,error:afterError}=await supabaseClient.auth.getSession();
+  if(afterError)throw afterError;
+  await verifyOwner(afterSession?.session||sessionData.session,mode);
  }catch(err){
-  message.textContent='تعذر قبول الدعوة أو تفعيل الحساب: '+(err?.message||String(err));
- }
- finally{branchInviteCompletionInProgress=false;button.disabled=false;button.textContent='تفعيل الحساب';}
- if(acceptedMode){
-  const {data:afterSession}=await supabaseClient.auth.getSession();
-  await verifyOwner(afterSession?.session||null,acceptedMode);
-  if(passwordError)alert('تم قبول الدعوة ومنح الصلاحية، لكن تعذر حفظ كلمة المرور. استخدم خيار استعادة كلمة المرور من شاشة الدخول.');
+  message.textContent='تعذر حفظ كلمة المرور: '+(err?.message||String(err));
+ }finally{
+  branchInviteCompletionInProgress=false;button.disabled=false;button.textContent='تفعيل الحساب';
  }
 });
 document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
