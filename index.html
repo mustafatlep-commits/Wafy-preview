@@ -414,6 +414,11 @@ async function handleBranchAdminAction(button){
     return;
    }
    if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم تعيين الموظف.');
+   if(data.acceptance_required===true){
+    status.textContent=data.message||'تم تسجيل الدعوة. يجب على صاحب الحساب قبولها من داخل WAFY قبل تفعيل الصلاحية.';
+    document.getElementById(prefix+'BranchMemberEmail').value='';
+    await loadBranchAdminMembers(businessId,prefix,branchId);return;
+   }
    status.textContent=data.invitation_sent==='unknown'
     ?(data.warning||'تم تعيين الموظف، لكن لم يتأكد إرسال البريد.')
     :data.invitation_sent?'تم إرسال الدعوة وتعيين الدور.':'تم تنفيذ التعيين.';
@@ -772,6 +777,11 @@ document.getElementById('branchStaffInviteForm').addEventListener('submit',async
    return;
   }
   if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم إرسال الدعوة.');
+  if(data.acceptance_required===true){
+   result.textContent=data.message||'تم تسجيل الدعوة. سيظهر طلب القبول لصاحب الحساب عند دخوله إلى WAFY.';
+   document.getElementById('branchStaffInviteEmail').value='';
+   return;
+  }
   result.textContent=data.invitation_sent==='unknown'
    ?(data.warning||'تم تعيين الموظف للفرع، لكن لم يتأكد إرسال رسالة الدعوة.')
    :data.invitation_sent?'تم إرسال دعوة تفعيل الحساب إلى البريد الإلكتروني.':'تم تنفيذ التعيين.';
