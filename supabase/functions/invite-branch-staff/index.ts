@@ -168,8 +168,8 @@ Deno.serve(async (req: Request) => {
       return json(429, { error: "This email has received too many invitations. Try again later." }, origin);
     }
 
-    // Resolve the account without sending mail yet. Creating an unconfirmed Auth
-    // user does not send an email; branch membership is committed before invitation.
+    // Resolve the Auth account first. For a new or safely replaceable legacy
+    // pending account, inviteUserByEmail creates it and sends the invitation.
     let targetUser: { id: string; email?: string; email_confirmed_at?: string | null; phone_confirmed_at?: string | null; confirmed_at?: string | null; user_metadata?: Record<string, unknown> } | null = null;
     let userListComplete = false;
     for (let page = 1; page <= 20; page++) {
@@ -209,8 +209,8 @@ Deno.serve(async (req: Request) => {
     let invitationNeeded = !targetIsConfirmed;
 
     // A previous WAFY version could leave an unconfirmed account by calling
-    // createUser() before inviteUserByEmail(). Only replace that known orphan
-    // when it has no business-wide or branch memberships anywhere.
+    // createUser() before inviteUserByEmail(). Replace only the known WAFY
+    // orphan after confirming it has no known WAFY references.
     if (targetUser && !targetIsConfirmed) {
       if (targetUser.user_metadata?.wafy_invitation !== "branch_staff") {
         return json(409, {
