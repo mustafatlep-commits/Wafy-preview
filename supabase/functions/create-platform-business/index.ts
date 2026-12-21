@@ -163,8 +163,9 @@ Deno.serve(async (req: Request) => {
         p_invitation_id: invitationId, p_actor_id: callerData.user.id,
       });
       if (activationError || activated !== true) {
-        await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
-        .is("accepted_at", null).is("delivery_confirmed_at", null);
+        await adminClient.rpc("wafy_revoke_pending_invitation", {
+          p_invitation_id: invitationId, p_actor_id: callerData.user.id,
+        });
         return json(503, { error: "تعذر تفعيل رابط دعوة المالك. لم يتم إنشاء النشاط؛ أعد المحاولة بعد مراجعة الصلاحيات." }, origin);
       }
       inviteUrl.search = "";
@@ -197,8 +198,9 @@ Deno.serve(async (req: Request) => {
       p_invitation_id: invitationId, p_actor_id: callerData.user.id,
     });
     if (activationError || activated !== true) {
-      await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
-        .is("accepted_at", null).is("delivery_confirmed_at", null);
+      await adminClient.rpc("wafy_revoke_pending_invitation", {
+          p_invitation_id: invitationId, p_actor_id: callerData.user.id,
+        });
       return json(503, { error: "وصلت رسالة دعوة المالك لكن تعذر تفعيل الرابط بأمان. أعد إصدار الدعوة بعد مراجعة الصلاحيات.", invitation_sent: true, business_created: false }, origin);
     }
     return json(200, {
