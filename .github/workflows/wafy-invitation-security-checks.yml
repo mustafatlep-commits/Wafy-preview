@@ -122,7 +122,50 @@ jobs:
           for required in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "p_invitation_id", "wafy_accept_pending_invitation"]:
               if required not in accept:
                   raise SystemExit(f"Acceptance endpoint is missing {required}")
-          for required in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "p_invitation_id uuid", "wafy_pending_branch_invitation_unique", "wafy_pending_owner_invitation_unique", "TO service_role"]:
+          for required in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "p_invitation_id uuid", "p_user_id IS NULL", "p_token_hash !~ '^[0-9a-f]{64}
+              if required not in migration:
+                  raise SystemExit(f"Invitation migration is missing {required}")
+
+          acceptance_call = app.find("functions.invoke('accept-wafy-invitation'")
+          password_update = app.find("auth.updateUser({password})")
+          if acceptance_call < 0 or password_update < 0 or acceptance_call > password_update:
+              raise SystemExit("New-account UI must accept the invitation before updating the password")
+          for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation"]:
+              if required not in app:
+                  raise SystemExit(f"Invitation UI is missing {required}")
+
+          print("Invitation issuance, email-bound acceptance, single-use, and UI ordering assertions passed")
+          PY
+
+  sql-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL parser
+        run: python -m pip install pglast
+      - name: Parse branch and invitation migrations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          paths = [
+              Path("supabase/migrations/202612200002_branch_staff_foundation.sql"),
+              Path("supabase/migrations/202612210001_invitation_rate_limits.sql"),
+              Path("supabase/migrations/202612210002_platform_create_business_owner_id.sql"),
+              Path("supabase/migrations/202612210003_branch_ledger_write_hardening.sql"),
+              Path("supabase/migrations/202612210004_platform_admin_point_rules.sql"),
+              Path("supabase/migrations/202612210005_secure_branch_membership_assignment.sql"),
+              Path("supabase/migrations/202612210006_idempotent_branch_loyalty_operations.sql"),
+              Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql"),
+          ]
+          for path in paths:
+              parse_sql(path.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {path}")
+          PY
+", "wafy_pending_branch_invitation_unique", "wafy_pending_owner_invitation_unique", "TO service_role"]:
               if required not in migration:
                   raise SystemExit(f"Invitation migration is missing {required}")
 
