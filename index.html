@@ -427,20 +427,69 @@ function getAuthCallbackParams(){
  const query=new URLSearchParams(window.location.search);
  return {hash,query};
 }
-function isBusinessOwnerInviteLink(){
+function getWafyInvitationParams(){
  const {query}=getAuthCallbackParams();
- return query.get('wafy_flow')==='business_owner_invite';
+ return {
+  id:query.get('wafy_invitation_id')||'',
+  token:query.get('wafy_invitation_token')||'',
+  kind:query.get('wafy_invitation_kind')||'',
+  setPassword:query.get('wafy_set_password')==='1'
+ };
+}
+function hasWafyInvitationParams(){
+ const invite=getWafyInvitationParams();
+ return !!(invite.id&&invite.token);
+}
+function isBusinessOwnerInviteLink(){
+ const invite=getWafyInvitationParams();
+ const {query}=getAuthCallbackParams();
+ return invite.kind==='business_owner'||query.get('wafy_flow')==='business_owner_invite';
 }
 function isBranchInviteLink(){
- const {hash,query}=getAuthCallbackParams();
- return hash.get('type')==='invite'||query.get('wafy_flow')==='branch_invite'||isBusinessOwnerInviteLink();
+ const {query}=getAuthCallbackParams();
+ return hasWafyInvitationParams()||['branch_invite','business_owner_invite'].includes(query.get('wafy_flow'));
 }
 function isExpiredBranchInviteLink(){
  const {hash,query}=getAuthCallbackParams();
  const code=hash.get('error_code')||query.get('error_code')||'';
  const error=hash.get('error')||query.get('error')||'';
- return ['branch_invite','business_owner_invite'].includes(query.get('wafy_flow'))&&
+ return (isBranchInviteLink()||['branch_invite','business_owner_invite'].includes(query.get('wafy_flow')))&&
   (code==='otp_expired'||code==='access_denied'||error==='access_denied');
+}
+function clearWafyInvitationFromUrl(){
+ const url=new URL(window.location.href);
+ ['wafy_flow','wafy_invitation_id','wafy_invitation_token','wafy_invitation_kind','wafy_set_password'].forEach(key=>url.searchParams.delete(key));
+ url.hash='';
+ window.history.replaceState({},document.title,url.pathname+url.search);
+}
+function showInvitationShareLink(element,url,message){
+ element.textContent=message+' ';
+ const link=document.createElement('a');
+ link.href=url;link.textContent='فتح رابط الدعوة';link.target='_blank';link.rel='noopener noreferrer';
+ link.style.marginInline='8px';link.style.fontWeight='700';
+ const copy=document.createElement('button');
+ copy.type='button';copy.className='secondary';copy.textContent='نسخ رابط الدعوة';
+ copy.addEventListener('click',async()=>{
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);copy.textContent='تم نسخ الرابط';}
+   else{window.prompt('انسخ رابط الدعوة:',url);}}
+  catch(_){window.prompt('انسخ رابط الدعوة:',url);}
+ });
+ element.append(link,copy);
+}
+async function acceptWafyInvitation(session){
+ const invite=getWafyInvitationParams();
+ if(!invite.id||!invite.token)throw new Error('رابط الدعوة غير مكتمل أو انتهت صلاحيته.');
+ if(!session?.user?.email)throw new Error('سجّل الدخول أولاً بالبريد الإلكتروني الذي استقبل الدعوة.');
+ const {data,error}=await supabaseClient.functions.invoke('accept-wafy-invitation',{
+  body:{invitation_id:invite.id,token:invite.token}
+ });
+ if(error)throw error;
+ if(!data?.success||!['branch_staff','business_owner'].includes(data.invitation_type))
+  throw new Error(data?.error||'لم يؤكد الخادم قبول الدعوة.');
+ clearWafyInvitationFromUrl();
+ const mode=data.invitation_type==='business_owner'?'business_owner':'branch_staff';
+ staffLoginMode=mode;localStorage.setItem('wafy_staff_login_mode',mode);
+ return mode;
 }
 function showBranchInviteSetup(){
  document.getElementById('wafyLanding').style.display='none';
