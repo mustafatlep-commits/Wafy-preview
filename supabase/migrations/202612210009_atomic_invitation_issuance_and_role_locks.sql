@@ -144,18 +144,52 @@ AS $function$
 DECLARE
   v_email text;
   v_scope text;
+  v_authorized boolean := false;
 BEGIN
   IF COALESCE(auth.role(), '') <> 'service_role' THEN RAISE EXCEPTION 'Service role required'; END IF;
   v_email := pg_catalog.lower(pg_catalog.btrim(p_email));
-  IF p_invitation_id IS NULL OR p_invited_by IS NULL OR p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$'
-     OR v_email IS NULL OR v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'
+  IF p_invitation_id IS NULL OR p_invited_by IS NULL OR p_token_hash IS NULL
+     OR p_token_hash !~ '^[0-9a-f]{64}$' OR v_email IS NULL
+     OR v_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'
      OR p_expires_at IS NULL OR p_expires_at <= pg_catalog.now()
-     OR p_expires_at > pg_catalog.now() + interval '8 days' OR p_requires_password_setup IS NULL THEN
+     OR p_expires_at > pg_catalog.now() + interval '8 days'
+     OR p_requires_password_setup IS NULL THEN
     RAISE EXCEPTION 'بيانات إصدار الدعوة غير صحيحة';
   END IF;
+
   IF p_invitation_type = 'branch_staff' THEN
-    IF p_business_id IS NULL OR p_branch_id IS NULL OR p_role NOT IN ('manager','staff') OR p_business_payload IS NOT NULL THEN
+    IF p_business_id IS NULL OR p_branch_id IS NULL OR p_role NOT IN ('manager','staff')
+       OR p_business_payload IS NOT NULL THEN
       RAISE EXCEPTION 'بيانات دعوة الفرع غير صحيحة';
+    END IF;
+    PERFORM 1 FROM public.branches b WHERE b.id = p_branch_id
+      AND b.business_id = p_business_id AND b.is_active = true FOR SHARE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'الفرع غير موجود أو غير نشط'; END IF;
+
+    PERFORM 1 FROM public.platform_admins pa WHERE pa.user_id = p_invited_by FOR SHARE;
+    v_authorized := FOUND;
+    IF NOT v_authorized THEN
+      PERFORM 1 FROM public.business_members bm WHERE bm.business_id = p_business_id
+        AND bm.user_id = p_invited_by AND bm.is_active = true AND bm.role IN ('owner','admin') FOR SHARE;
+      v_authorized := FOUND;
+    END IF;
+    IF NOT v_authorized AND p_role = 'staff' THEN
+      PERFORM 1 FROM public.branch_members bm WHERE bm.business_id = p_business_id
+        AND bm.branch_id = p_branch_id AND bm.user_id = p_invited_by
+        AND bm.is_active = true AND bm.role = 'manager' FOR SHARE;
+      v_authorized := FOUND;
+    END IF;
+    IF NOT v_authorized THEN RAISE EXCEPTION 'ليس لديك صلاحية إصدار هذه الدعوة'; END IF;
+    IF p_role = 'manager' THEN
+      v_authorized := false;
+      PERFORM 1 FROM public.platform_admins pa WHERE pa.user_id = p_invited_by FOR SHARE;
+      v_authorized := FOUND;
+      IF NOT v_authorized THEN
+        PERFORM 1 FROM public.business_members bm WHERE bm.business_id = p_business_id
+          AND bm.user_id = p_invited_by AND bm.is_active = true AND bm.role IN ('owner','admin') FOR SHARE;
+        v_authorized := FOUND;
+      END IF;
+      IF NOT v_authorized THEN RAISE EXCEPTION 'مسؤول الفرع لا يستطيع دعوة مسؤول فرع آخر'; END IF;
     END IF;
     v_scope := 'branch_staff:' || p_branch_id::text || ':' || v_email;
   ELSIF p_invitation_type = 'business_owner' THEN
@@ -164,10 +198,13 @@ BEGIN
        OR NULLIF(pg_catalog.btrim(p_business_payload ->> 'name'),'') IS NULL THEN
       RAISE EXCEPTION 'بيانات دعوة صاحب النشاط غير صحيحة';
     END IF;
+    PERFORM 1 FROM public.platform_admins pa WHERE pa.user_id = p_invited_by FOR SHARE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'دعوات أصحاب الأنشطة متاحة لصاحب المنصة فقط'; END IF;
     v_scope := 'business_owner:' || v_email;
   ELSE
     RAISE EXCEPTION 'نوع الدعوة غير صحيح';
   END IF;
+
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_scope, 0));
   UPDATE public.wafy_pending_invitations SET revoked_at = pg_catalog.now()
     WHERE invitation_type = p_invitation_type AND email = v_email
