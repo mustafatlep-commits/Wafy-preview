@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
     const { error: insertError } = await adminClient.from("wafy_pending_invitations").insert({
       id: invitationId, invitation_type: "branch_staff", email, token_hash: tokenHash,
       invited_by: caller.id, business_id: branch.business_id, branch_id: branchId,
-      role: requestedRole, business_payload: null, expires_at: expiresAt,
+      role: requestedRole, requires_password_setup: !targetUser?.emailConfirmed, business_payload: null, expires_at: expiresAt,
     });
     if (insertError) return json(409, { error: "تعذر إنشاء دعوة جديدة. قد تكون هناك دعوة أخرى قيد الإصدار؛ حاول مرة أخرى." }, origin);
 
@@ -205,7 +205,6 @@ Deno.serve(async (req: Request) => {
       }, origin);
     }
 
-    inviteUrl.searchParams.set("wafy_set_password", "1");
     const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
       data: { wafy_invitation: "branch_staff" },
       redirectTo: inviteUrl.toString(),
