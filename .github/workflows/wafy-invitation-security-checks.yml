@@ -13,6 +13,8 @@ on:
       - fix/guard-owner-cloud-sync
       - fix/secure-branch-membership-assignment
       - fix/idempotent-loyalty-operations
+      - fix/loyalty-retry-recovery
+      - fix/auth-invitation-lifecycle
   push:
     branches:
       - feature/branch-staff-foundation
@@ -20,7 +22,6 @@ on:
       - fix/platform-admin-point-rules
       - fix/secure-branch-membership-assignment
       - fix/idempotent-loyalty-operations
-
       - fix/loyalty-retry-recovery
       - fix/auth-invitation-lifecycle
 jobs:
