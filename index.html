@@ -1758,3 +1758,23 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 </body></html>
+
+/* Mobile layout: prevent header and navigation controls from widening the page */
+@media(max-width:850px){
+ html,body{width:100%;max-width:100%;overflow-x:hidden}
+ .app,.main,.content,.topbar,.top-actions{min-width:0;max-width:100%}
+ .topbar{flex-wrap:wrap;align-items:center}
+ .topbar>div:first-child{min-width:0;max-width:100%;flex:1 1 100%}
+ .top-actions{width:100%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+ #businessBranchContext{min-width:0;max-width:100%;flex:1 1 100%;flex-wrap:wrap}
+ #businessBranchSelector{min-width:0;max-width:100%}
+ .mobile-nav{width:100%;max-width:100%;box-sizing:border-box;flex-wrap:nowrap;overflow:hidden}
+ .mobile-nav button{flex:1 1 0;min-width:0;max-width:100%;padding-left:0;padding-right:0}
+ .mobile-nav.platform-admin-mode{display:flex;justify-content:space-between;overflow:hidden}
+ .mobile-nav.platform-admin-mode [data-page^="platform-"]{flex:1 1 0;min-width:0}
+}
+@media(max-width:420px){
+ .top-actions .pill{padding:7px 8px;font-size:11px}
+ .top-actions .avatar{flex:0 0 34px}
+ .mobile-nav button span:last-child{font-size:9px;letter-spacing:-.2px}
+}
