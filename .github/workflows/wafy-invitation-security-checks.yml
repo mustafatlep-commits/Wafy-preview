@@ -30,6 +30,7 @@ on:
       - fix/auth-invitation-lifecycle
       - fix/require-branch-invitation-consent
       - security/fail-closed-unverified-invitations
+      - security/single-use-invitation-acceptance
 jobs:
   app-js-syntax:
     runs-on: ubuntu-latest
@@ -117,7 +118,7 @@ jobs:
           for item in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "wafy_accept_pending_invitation"]:
               if item not in accept:
                   raise SystemExit(f"Invitation acceptance endpoint is missing {item}")
-          for item in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "GRANT EXECUTE ON FUNCTION public.wafy_accept_pending_invitation(text, uuid, text)\\n  TO service_role"]:
+          for item in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "REVOKE ALL ON FUNCTION public.wafy_accept_pending_invitation(text, uuid, text)", "TO service_role"]:
               if item not in migration:
                   raise SystemExit(f"Invitation acceptance migration is missing {item}")
           print("Invitation acceptance identity, token hashing, and single-use assertions passed")
