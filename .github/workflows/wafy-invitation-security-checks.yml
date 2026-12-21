@@ -37,6 +37,7 @@ on:
       - security/single-use-invitation-acceptance
       - security/invitation-issuance-and-acceptance-ui
       - feature/pending-invitation-management
+      - security/atomic-invitation-issuance-and-role-locks
 
 jobs:
   app-js-syntax:
@@ -158,7 +159,7 @@ jobs:
           for required in ["pg_advisory_xact_lock", "wafy_issue_pending_invitation", "revoked_at", "token_hash", "service_role"]:
               if required not in atomic_issue:
                   raise SystemExit(f"Atomic issuance migration is missing {required}")
-          for required in ["FOR SHARE", "platform_admins", "business_members", "branch_members", "branches"]:
+          for required in ["FOR SHARE", "platform_admins", "business_members", "branch_members", "branches", "wafy_revoke_pending_invitation"]:
               if required not in atomic_issue:
                   raise SystemExit(f"Invitation acceptance row locking is missing {required}")
           for required in ["manage-wafy-invitations", "pending-cancel", "ownerInvitationsRows", "PendingInvitationsRows"]:
