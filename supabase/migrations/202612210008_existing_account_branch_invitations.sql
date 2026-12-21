@@ -97,12 +97,12 @@ BEGIN
      pg_catalog.lower(pg_catalog.btrim(v_user_email)) THEN
     RAISE EXCEPTION 'البريد المسجل لا يطابق البريد المدعو';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM public.branches br
-    WHERE br.id=v_invitation.branch_id
-      AND br.business_id=v_invitation.business_id
-      AND br.is_active=true
-  ) THEN RAISE EXCEPTION 'الفرع غير نشط'; END IF;
+  PERFORM 1 FROM public.branches br
+  WHERE br.id=v_invitation.branch_id
+    AND br.business_id=v_invitation.business_id
+    AND br.is_active=true
+  FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'الفرع غير نشط'; END IF;
   IF EXISTS (
     SELECT 1 FROM public.business_members bm
     WHERE bm.business_id=v_invitation.business_id
@@ -110,6 +110,23 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'لديك بالفعل صلاحية عامة في هذا النشاط؛ لا يمكن قبول عضوية فرع';
   END IF;
+
+  -- Lock current inviter membership rows while validating them. A concurrent
+  -- deactivation/role change is serialized after this acceptance transaction.
+  PERFORM 1 FROM public.platform_admins pa
+  WHERE pa.user_id=v_invitation.invited_by
+  FOR SHARE;
+  PERFORM 1 FROM public.business_members bm
+  WHERE bm.business_id=v_invitation.business_id
+    AND bm.user_id=v_invitation.invited_by
+    AND bm.is_active=true AND bm.role IN ('owner','admin')
+  FOR SHARE;
+  PERFORM 1 FROM public.branch_members inviter
+  WHERE inviter.business_id=v_invitation.business_id
+    AND inviter.branch_id=v_invitation.branch_id
+    AND inviter.user_id=v_invitation.invited_by
+    AND inviter.role='manager' AND inviter.is_active=true
+  FOR SHARE;
 
   -- Revalidate the inviter at acceptance time so a removed manager or
   -- deactivated business admin cannot leave a still-usable stale invitation.
