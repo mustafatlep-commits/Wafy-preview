@@ -276,9 +276,37 @@ Deno.serve(async (req: Request) => {
     // already a branch member of this same business. This preserves the
     // one-account/multiple-branches model without silently enrolling strangers.
     if (targetIsConfirmed && !existingBusinessBranchMembership) {
-      return json(409, {
-        error: "هذا البريد مرتبط بحساب WAFY مؤكد لكنه ليس عضوًا في هذا النشاط. لم تُرسل دعوة ولم تُمنح أي صلاحية؛ يلزم إكمال مسار قبول الحسابات الحالية قبل إضافته.",
+      // Existing confirmed WAFY users accept branch access from their own
+      // authenticated session. Never attach them directly from an inviter's
+      // service-role request.
+      const { data: pendingInvite, error: pendingInviteError } = await adminClient
+        .from("wafy_branch_invitations")
+        .upsert({
+          business_id: branch.business_id,
+          branch_id: branchId,
+          user_id: targetUser.id,
+          invited_email: email,
+          role: requestedRole,
+          invited_by: caller.id,
+          status: "pending",
+          expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          accepted_at: null,
+        }, { onConflict: "branch_id,user_id" })
+        .select("id")
+        .single();
+      if (pendingInviteError || !pendingInvite) {
+        return json(500, {
+          error: "تعذر حفظ دعوة الحساب الحالي. لم تُمنح أي صلاحية.",
+          invitation_sent: false,
+        }, origin);
+      }
+      return json(200, {
+        success: true,
         invitation_sent: false,
+        invitation_pending: true,
+        acceptance_required: true,
+        invitation_id: pendingInvite.id,
+        message: "تم تسجيل الدعوة. سيجد صاحب الحساب الدعوة داخل WAFY ويحتاج إلى قبولها بنفسه قبل تفعيل صلاحية الفرع.",
       }, origin);
     }
     const { data: previousMembership, error: previousMembershipError } = await adminClient
