@@ -371,23 +371,47 @@ Deno.serve(async (req: Request) => {
       invitationSent = true;
     }
 
-    // Supabase Auth accepted the invitation request before the exact branch
-    // assignment is committed. If assignment fails, keep the Auth account.
-    // Use the server-side service-role client so the browser-callable membership
-    // RPC can remain update-only and cannot be abused to enroll arbitrary users.
-    const { data: assignedMembership, error: assignmentError } = await adminClient
-      .from("branch_members")
-      .upsert({
-        business_id: branch.business_id,
-        branch_id: branchId,
-        user_id: targetUser.id,
-        role: requestedRole,
-        is_active: true,
-      }, { onConflict: "branch_id,user_id" })
-      .select("id")
-      .single();
+    // Existing memberships are changed only through the caller-authenticated
+    // SECURITY DEFINER RPC, which serializes role changes and rechecks the
+    // inviter's authority. New memberships use a plain server-side INSERT:
+    // a concurrent assignment fails on the unique key instead of overwriting it.
+    let assignedMembershipId: string | null = null;
+    let assignmentError: { message?: string } | null = null;
+    if (previousMembership) {
+      const { data: updatedMembership, error: updateError } = await callerClient.rpc(
+        "wafy_manage_branch_member",
+        {
+          p_branch_id: branchId,
+          p_user_id: targetUser.id,
+          p_role: requestedRole,
+          p_is_active: true,
+        },
+      );
+      if (updateError || !updatedMembership?.success || !updatedMembership?.membership_id) {
+        assignmentError = updateError ?? { message: "Existing branch membership update was not confirmed" };
+      } else {
+        assignedMembershipId = updatedMembership.membership_id;
+      }
+    } else {
+      const { data: insertedMembership, error: insertError } = await adminClient
+        .from("branch_members")
+        .insert({
+          business_id: branch.business_id,
+          branch_id: branchId,
+          user_id: targetUser.id,
+          role: requestedRole,
+          is_active: true,
+        })
+        .select("id")
+        .single();
+      if (insertError || !insertedMembership) {
+        assignmentError = insertError ?? { message: "Branch membership insert was not confirmed" };
+      } else {
+        assignedMembershipId = insertedMembership.id;
+      }
+    }
 
-    if (assignmentError || !assignedMembership) {
+    if (assignmentError || !assignedMembershipId) {
       if (invitationSent) {
         return json(200, {
           success: false,
@@ -404,7 +428,7 @@ Deno.serve(async (req: Request) => {
     }
     const rpcData = {
       success: true,
-      membership_id: assignedMembership.id,
+      membership_id: assignedMembershipId,
     };
 
     // The invite API has already created the Auth user and accepted the
