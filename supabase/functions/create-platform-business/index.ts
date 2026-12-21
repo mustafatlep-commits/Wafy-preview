@@ -180,9 +180,19 @@ Deno.serve(async (req: Request) => {
       },
     );
     if (createError || !created?.success || !created?.business_id) {
+      const failureMessage = createError?.message || "لم يؤكد الخادم إنشاء النشاط وربط صاحبه.";
+      if (invitationSent) {
+        return json(200, {
+          success: false,
+          business_created: false,
+          invitation_sent: true,
+          warning: "تم قبول إرسال دعوة المالك عبر Supabase، لكن لم يكتمل إنشاء النشاط وربط صاحبه. احتفظ بالبريد وأعد المحاولة بعد معالجة الخطأ؛ لم نحذف حسابه.",
+          error: failureMessage,
+        }, origin);
+      }
       return json(409, {
-        error: createError?.message || "لم يؤكد الخادم إنشاء النشاط وربط صاحبه.",
-        invitation_sent: invitationSent,
+        error: failureMessage,
+        invitation_sent: false,
       }, origin);
     }
 
