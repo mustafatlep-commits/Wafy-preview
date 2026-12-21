@@ -76,7 +76,7 @@ AS $function$
 DECLARE
   v_invitation public.wafy_pending_invitations%ROWTYPE;
   v_user_email text;
-  v_member_id uuid;
+  v_rows integer;
   v_business_id uuid;
   v_name text;
   v_category text;
@@ -148,7 +148,7 @@ BEGIN
       RAISE EXCEPTION 'هذا الحساب لديه عضوية عامة في النشاط ولا يمكن إضافته كموظف فرع';
     END IF;
 
-    INSERT INTO public.branch_members
+    INSERT INTO public.branch_members AS existing_member
       (business_id, branch_id, user_id, role, is_active)
     VALUES
       (v_invitation.business_id, v_invitation.branch_id, p_user_id, v_invitation.role, true)
@@ -156,10 +156,10 @@ BEGIN
     DO UPDATE SET
       role = EXCLUDED.role,
       is_active = true
-    WHERE public.branch_members.is_active = false
-    RETURNING id INTO v_member_id;
+    WHERE existing_member.is_active = false;
 
-    IF v_member_id IS NULL THEN
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows = 0 THEN
       RAISE EXCEPTION 'هذا الحساب لديه عضوية نشطة بالفعل في الفرع';
     END IF;
 
@@ -172,7 +172,7 @@ BEGIN
       'invitation_type', 'branch_staff',
       'business_id', v_invitation.business_id,
       'branch_id', v_invitation.branch_id,
-      'membership_id', v_member_id
+      'membership_created', true
     );
   END IF;
 
@@ -198,8 +198,7 @@ BEGIN
   RETURNING id INTO v_business_id;
 
   INSERT INTO public.business_members (business_id, user_id, role, is_active)
-  VALUES (v_business_id, p_user_id, 'owner', true)
-  RETURNING id INTO v_member_id;
+  VALUES (v_business_id, p_user_id, 'owner', true);
 
   UPDATE public.wafy_pending_invitations
   SET accepted_at = pg_catalog.now(), accepted_by = p_user_id
@@ -209,7 +208,7 @@ BEGIN
     'success', true,
     'invitation_type', 'business_owner',
     'business_id', v_business_id,
-    'membership_id', v_member_id
+    'membership_created', true
   );
 END;
 $function$;
