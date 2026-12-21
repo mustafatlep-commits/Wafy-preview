@@ -546,6 +546,27 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
   showAuthError('انتهت صلاحية رابط الدعوة أو لم يعد صالحًا. اطلب من مسؤول الفرع إعادة إرسال الدعوة إلى بريدك الإلكتروني.');
   return;
  }
+ if(!session&&isBranchInviteLink()){
+  const invite=getWafyInvitationParams();
+  currentRole=null;landingLoginRequested=true;
+  document.getElementById('branchInviteSetup').style.display='none';
+  document.getElementById('branchStaffPortal').style.display='none';
+  document.getElementById('customerPortal').style.display='none';
+  document.getElementById('wafyLanding').style.display='none';
+  app.style.display='none';authGate.style.display='grid';
+  if(!invite.id||!invite.token){
+   showAuthError('هذا رابط دعوة قديم أو غير مكتمل. اطلب إصدار رابط دعوة جديد من مسؤول النشاط.');
+   return;
+  }
+  const expectedMode=invite.kind==='business_owner'?'business_owner':'branch_staff';
+  staffLoginMode=expectedMode;localStorage.setItem('wafy_staff_login_mode',expectedMode);
+  document.getElementById('businessLoginMode').className=expectedMode==='business_owner'?'primary':'secondary';
+  document.getElementById('branchStaffLoginMode').className=expectedMode==='branch_staff'?'primary':'secondary';
+  document.getElementById('platformLoginMode').className='secondary';
+  document.querySelector('.auth-card h2').textContent=expectedMode==='business_owner'?'دخول صاحب النشاط لقبول الدعوة':'دخول الموظف لقبول الدعوة';
+  showAuthError('سجّل الدخول بالبريد الإلكتروني نفسه الذي استقبل الدعوة. لن تُمنح الصلاحية قبل التحقق من الحساب وقبول الرابط.');
+  return;
+ }
  if(!session){currentRole=null;authGate.style.display=landingLoginRequested?'grid':'none';document.getElementById('wafyLanding').style.display=landingLoginRequested?'none':'';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';return}
  if(isBranchInviteLink()){
   currentRole=null;
