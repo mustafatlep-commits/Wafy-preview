@@ -20,6 +20,7 @@ on:
       - security/fail-closed-unverified-invitations
       - security/single-use-invitation-acceptance
       - security/invitation-issuance-and-acceptance-ui
+      - feature/pending-invitation-management
   push:
     branches:
       - feature/branch-staff-foundation
@@ -96,6 +97,7 @@ jobs:
           deno check supabase/functions/invite-branch-staff/index.ts
           deno check supabase/functions/create-platform-business/index.ts
           deno check supabase/functions/accept-wafy-invitation/index.ts
+          deno check supabase/functions/manage-wafy-invitations/index.ts
       - name: Assert invitation issuance and acceptance invariants
         run: |
           python - <<'PY'
@@ -106,6 +108,7 @@ jobs:
           accept = Path("supabase/functions/accept-wafy-invitation/index.ts").read_text(encoding="utf-8")
           migration = Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql").read_text(encoding="utf-8")
           app = Path("index.html").read_text(encoding="utf-8")
+          management = Path("supabase/functions/manage-wafy-invitations/index.ts").read_text(encoding="utf-8")
 
           for label, source in [("branch", branch), ("owner", owner)]:
               for forbidden in ["createUser(", '.from("branch_members").upsert', "wafy_platform_create_business"]:
@@ -137,7 +140,16 @@ jobs:
           if "invite.setPassword" in app or "wafy_set_password" in app:
               raise SystemExit("Password setup must be driven by the server-side invitation record, not URL flags")
 
-          print("Invitation issuance, email-bound acceptance, single-use, and UI ordering assertions passed")
+          for required in ['auth.getUser()', '"list_branch"', '"list_owner"', '"revoke"', 'accepted_at', 'revoked_at', 'platform_admins', 'branch_members']:
+              if required not in management:
+                  raise SystemExit(f"Invitation management endpoint is missing {required}")
+          if '.from("wafy_pending_invitations").select' not in management or '.update({ revoked_at:' not in management:
+              raise SystemExit("Invitation management must read and revoke pending invitations server-side")
+          for required in ["manage-wafy-invitations", "pending-cancel", "ownerInvitationsRows", "PendingInvitationsRows"]:
+              if required not in app:
+                  raise SystemExit(f"Pending invitation UI is missing {required}")
+
+          print("Invitation issuance, acceptance, pending management, and UI assertions passed")
           PY
 
   sql-parse:
