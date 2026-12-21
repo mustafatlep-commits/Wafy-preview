@@ -52,8 +52,8 @@ BEGIN
     RAISE EXCEPTION 'Request ID is required';
   END IF;
   -- Re-check current authorization before returning a cached response.
-  IF NOT public.has_business_role(p_business_id, ARRAY['owner','admin']::text[]) THEN
-    RAISE EXCEPTION 'Manual point adjustments require business owner/admin permission';
+  IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
+    RAISE EXCEPTION 'Not authorized for this branch';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.branches b
