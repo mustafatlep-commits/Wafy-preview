@@ -1780,7 +1780,7 @@ function openCustomerRewardModal(customerId){
  $('redeemDescription').textContent='';$('confirmRedeem').disabled=true;
  renderCustomerRewardChoices(customer);openModal('redeemModal');
 }
-function openRedeem(id){activeReward=getRewards().find(r=>r.id===id);if(!activeReward)return;const customer=state.customers.find(c=>c.id===$('redeemCustomer').value);$('redeemDescription').textContent=activeReward.name+' – التكلفة '+activeReward.cost+' نقطة'+(customer?' · العميل: '+customer.name:'');$('confirmRedeem').disabled=false;openModal('redeemModal')}
+function openRedeem(id){activeReward=getRewards().find(r=>r.id===id);if(!activeReward)return;const customer=state.customers.find(c=>c.id===$('redeemCustomer').value);if(customer){$('redeemCustomerSummary').textContent=customer.name+' · '+customer.id+' · الرصيد الحالي: '+Number(customer.points||0).toLocaleString('en-US')+' نقطة';renderCustomerRewardChoices(customer)}$('redeemDescription').textContent=activeReward.name+' – التكلفة '+activeReward.cost+' نقطة'+(customer?' · العميل: '+customer.name:'');$('confirmRedeem').disabled=false;openModal('redeemModal')}
 let redeemBusy=false;
 async function confirmRedeem(){
  if(redeemBusy)return;
