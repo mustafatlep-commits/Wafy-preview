@@ -18,6 +18,7 @@ CREATE TABLE public.wafy_pending_invitations (
   created_business_id uuid REFERENCES public.businesses(id) ON DELETE SET NULL,
   branch_id uuid,
   role text,
+  requires_password_setup boolean NOT NULL DEFAULT false,
   business_payload jsonb,
   created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
   expires_at timestamptz NOT NULL DEFAULT (pg_catalog.now() + interval '7 days'),
@@ -148,6 +149,7 @@ BEGIN
         'invitation_type', v_invitation.invitation_type,
         'business_id', COALESCE(v_invitation.created_business_id, v_invitation.business_id),
         'branch_id', v_invitation.branch_id,
+        'requires_password_setup', v_invitation.requires_password_setup,
         'replayed', true
       );
     END IF;
@@ -280,6 +282,7 @@ BEGIN
       'invitation_type', 'branch_staff',
       'business_id', v_invitation.business_id,
       'branch_id', v_invitation.branch_id,
+      'requires_password_setup', v_invitation.requires_password_setup,
       'membership_created', true
     );
   END IF;
@@ -328,6 +331,7 @@ BEGIN
     'success', true,
     'invitation_type', 'business_owner',
     'business_id', v_business_id,
+    'requires_password_setup', v_invitation.requires_password_setup,
     'membership_created', true
   );
 END;
