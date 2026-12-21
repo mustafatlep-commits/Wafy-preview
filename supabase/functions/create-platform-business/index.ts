@@ -161,6 +161,7 @@ Deno.serve(async (req: Request) => {
     const inviteUrl = new URL(appUrl);
     inviteUrl.searchParams.set("wafy_invitation_id", invitationId);
     inviteUrl.searchParams.set("wafy_invitation_token", token);
+    inviteUrl.searchParams.set("wafy_invitation_kind", "business_owner");
     if (targetUser?.emailConfirmed) {
       return json(200, {
         success: true, business_created: false, invitation_sent: false, share_required: true,
