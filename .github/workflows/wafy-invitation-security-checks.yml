@@ -22,6 +22,7 @@ on:
       - security/invitation-issuance-and-acceptance-ui
       - feature/pending-invitation-management
       - security/atomic-invitation-revocation
+      - security/atomic-invitation-issuance-and-role-locks
   push:
     branches:
       - feature/branch-staff-foundation
@@ -116,10 +117,12 @@ jobs:
               for forbidden in ["createUser(", '.from("branch_members").upsert', "wafy_platform_create_business"]:
                   if forbidden in source:
                       raise SystemExit(f"{label} issuer performs a pre-acceptance grant: {forbidden}")
-              for required in ['.from("wafy_pending_invitations").insert', "crypto.subtle.digest", "wafy_consume_invitation_rate_limit", "inviteUserByEmail", "requires_password_setup"]:
+              for required in ['wafy_issue_pending_invitation', "crypto.subtle.digest", "wafy_consume_invitation_rate_limit", "inviteUserByEmail", "requires_password_setup"]:
                   if required not in source:
                       raise SystemExit(f"{label} issuer is missing {required}")
 
+          if '.from("wafy_pending_invitations").insert' in branch or '.from("wafy_pending_invitations").insert' in owner or '.from("wafy_pending_invitations").update' in branch or '.from("wafy_pending_invitations").update' in owner:
+              raise SystemExit("Invitation issuance must use the atomic database RPC")
           if '.from("businesses").insert' in owner or '.from("business_members").insert' in owner:
               raise SystemExit("Owner issuer must not create a business or membership before acceptance")
           if '.from("branch_members").insert' in branch or '.from("branch_members").upsert' in branch:
@@ -151,6 +154,13 @@ jobs:
           for required in ["FOR UPDATE", "auth.role()", "service_role", "platform_admins", "business_members", "branch_members", "accepted_at", "revoked_at"]:
               if required not in revoke_migration:
                   raise SystemExit(f"Atomic revocation migration is missing {required}")
+          atomic_issue = Path("supabase/migrations/202612210009_atomic_invitation_issuance_and_role_locks.sql").read_text(encoding="utf-8")
+          for required in ["pg_advisory_xact_lock", "wafy_issue_pending_invitation", "revoked_at", "token_hash", "service_role"]:
+              if required not in atomic_issue:
+                  raise SystemExit(f"Atomic issuance migration is missing {required}")
+          for required in ["FOR SHARE", "platform_admins", "business_members", "branch_members", "branches"]:
+              if required not in atomic_issue:
+                  raise SystemExit(f"Invitation acceptance row locking is missing {required}")
           for required in ["manage-wafy-invitations", "pending-cancel", "ownerInvitationsRows", "PendingInvitationsRows"]:
               if required not in app:
                   raise SystemExit(f"Pending invitation UI is missing {required}")
@@ -183,6 +193,7 @@ jobs:
               Path("supabase/migrations/202612210006_idempotent_branch_loyalty_operations.sql"),
               Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql"),
               Path("supabase/migrations/202612210008_atomic_invitation_revocation.sql"),
+              Path("supabase/migrations/202612210009_atomic_invitation_issuance_and_role_locks.sql"),
           ]
           for migration_path in paths:
               parse_sql(migration_path.read_text(encoding="utf-8"))
