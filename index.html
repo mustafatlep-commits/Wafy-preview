@@ -100,7 +100,7 @@
     <section class="landing-bottom"><div><h2>ابدأ استخدام WAFY</h2><p>ادخل إلى حسابك وتابع بطاقتك أو أدر برنامج الولاء لنشاطك.</p></div><button type="button" class="landing-primary" id="landingBottomLogin">الدخول إلى المنصة ←</button></section>
   </main><footer class="landing-footer">© WAFY · منصة الولاء والمكافآت</footer>
 </div>
-<div class="auth-gate" id="authGate" style="display:none"><div class="auth-card"><div class="brand" style="margin-bottom:18px"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Cloud sign-in · WAFY 1.0 Email Test</small></div></div><h2>تسجيل دخول الإدارة</h2><p>اختر لوحة التحكم، ثم استخدم البريد الإلكتروني وكلمة المرور المسجلين بالفعل.</p><div class="profile-actions" style="margin:12px 0"><button type="button" class="primary" id="platformLoginMode">دخول إدارة المنصة</button><button type="button" class="secondary" id="businessLoginMode">دخول إدارة المعمل</button><button type="button" class="secondary" id="branchStaffLoginMode">دخول موظفي الفروع</button></div><form id="authForm"><label>البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" required></label><label>كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="primary" id="authSubmit" type="submit" style="width:100%">تسجيل الدخول</button></form><button type="button" class="secondary" id="invitationPasswordRecovery" style="display:none;width:100%;margin-top:10px">إرسال رابط لاستكمال تفعيل كلمة المرور</button>
+<div class="auth-gate" id="authGate" style="display:none"><div class="auth-card"><div class="brand" style="margin-bottom:18px"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Cloud sign-in · WAFY 1.0 Email Test</small></div></div><h2>تسجيل دخول الإدارة</h2><p>اختر لوحة التحكم، ثم استخدم البريد الإلكتروني وكلمة المرور المسجلين بالفعل.</p><div class="profile-actions" style="margin:12px 0"><button type="button" class="primary" id="platformLoginMode">دخول إدارة المنصة</button><button type="button" class="secondary" id="businessLoginMode">دخول إدارة المعمل</button><button type="button" class="secondary" id="branchStaffLoginMode">دخول موظفي الفروع</button></div><form id="authForm"><label>البريد الإلكتروني<input id="authEmail" type="email" autocomplete="username" required></label><label>كلمة المرور<input id="authPassword" type="password" autocomplete="current-password" required></label><button class="primary" id="authSubmit" type="submit" style="width:100%">تسجيل الدخول</button></form><button type="button" class="secondary" id="invitationPasswordRecovery" style="display:none;width:100%;margin-top:10px">إرسال رابط استعادة أو تعيين كلمة المرور</button>
 <div class="auth-cloud-status" id="authCloudStatus" role="status" aria-live="polite">جارٍ تهيئة الاتصال الآمن...</div><div class="auth-error" id="authError" role="alert"></div><button type="button" class="secondary" id="customerModeBtn" style="width:100%;margin-top:12px">أنا عميل وأريد الدخول بالبريد الإلكتروني</button>
 <div id="customerOtpBox" style="display:none;margin-top:14px"><p>أدخل البريد الإلكتروني المسجل لدى المعمل. سنرسل لك رابط دخول على بريدك، بدون SMS.</p><label>البريد الإلكتروني<input id="customerEmail" type="email" autocomplete="email" placeholder="name@example.com"></label><button class="primary" id="sendCustomerOtp" type="button" style="width:100%">إرسال رابط الدخول</button><div id="customerOtpVerify" style="display:none;font-size:12px;line-height:1.7;color:#087f82;margin-top:10px">تم إرسال رابط الدخول. افتح بريدك واضغط على الرابط، وسيتم فتح بطاقة WAFY تلقائياً.</div><button class="secondary" id="backToStaffLogin" type="button" style="width:100%;margin-top:8px">العودة لدخول الإدارة</button></div>
 <div class="auth-meta">لن يتم إنشاء حساب جديد من هذه الشاشة. لا تشارك كلمة المرور أو مفاتيح سرية مع أي شخص.</div><button type="button" class="secondary" id="backToLanding" style="width:100%;margin-top:10px">العودة للصفحة الرئيسية</button></div></div>
@@ -663,6 +663,10 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
   updateInvitationPasswordRecoveryButton();
   wafyPreferredBusinessId=null;wafyPreferredBranchId=null;
  }
+ if(session.user.user_metadata?.wafy_password_setup_pending===true){
+  localStorage.setItem('wafy_password_setup_pending','1');
+  localStorage.setItem('wafy_password_setup_user_id',session.user.id);
+ }
  if(localStorage.getItem('wafy_password_setup_pending')==='1'&&localStorage.getItem('wafy_password_setup_user_id')===session.user.id){
   showBranchInviteSetup();
   const message=document.getElementById('branchInviteMessage');
@@ -735,14 +739,11 @@ document.getElementById('landingBottomLogin').addEventListener('click',()=>openW
 document.getElementById('landingShare').addEventListener('click',()=>document.getElementById('shareAppBtn').click());
 function updateInvitationPasswordRecoveryButton(){
  const button=document.getElementById('invitationPasswordRecovery');
- if(button)button.style.display=localStorage.getItem('wafy_password_setup_pending')==='1'?'block':'none';
+ if(button)button.style.display='block';
 }
 document.getElementById('invitationPasswordRecovery').addEventListener('click',async()=>{
  const email=document.getElementById('authEmail').value.trim();
  const message=document.getElementById('authError');
- if(localStorage.getItem('wafy_password_setup_pending')!=='1'){
-  showAuthError('لا توجد دعوة معلقة لإعداد كلمة المرور على هذا الجهاز.');return;
- }
  if(!email){showAuthError('اكتب البريد الإلكتروني الذي استقبل الدعوة أولاً.');return;}
  const button=document.getElementById('invitationPasswordRecovery');
  button.disabled=true;button.textContent='جارٍ إرسال الرابط...';
@@ -793,7 +794,7 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
   if(sessionError)throw sessionError;
   if(!sessionData.session?.user?.email)throw new Error('يجب أن تكون مسجلاً بالحساب الذي قبل الدعوة.');
   if(sessionData.session.user.id!==localStorage.getItem('wafy_password_setup_user_id'))throw new Error('هذه الدعوة مرتبطة بحساب آخر. سجّل الدخول بالحساب المدعو.');
-  const {error:passwordUpdateError}=await supabaseClient.auth.updateUser({password});
+  const {error:passwordUpdateError}=await supabaseClient.auth.updateUser({password,data:{wafy_password_setup_pending:false}});
   if(passwordUpdateError)throw passwordUpdateError;
   localStorage.removeItem('wafy_password_setup_pending');localStorage.removeItem('wafy_password_setup_user_id');
   updateInvitationPasswordRecoveryButton();
