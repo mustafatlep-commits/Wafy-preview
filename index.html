@@ -488,6 +488,7 @@ async function showPendingBranchInvitations(){
    const {data:accepted,error:acceptError}=await supabaseClient.rpc('wafy_accept_branch_invitation',{p_invitation_id:button.dataset.acceptBranchInvitation});
    if(acceptError)throw acceptError;
    if(!accepted?.success)throw new Error('لم يؤكد الخادم قبول الدعوة.');
+   localStorage.setItem('wafy_staff_login_mode','branch_staff');
    status.textContent='تم قبول الدعوة. جارٍ فتح مساحة العمل...';
    window.location.reload();
   }catch(e){status.textContent='تعذر قبول الدعوة: '+(e.message||e);button.disabled=false;}
