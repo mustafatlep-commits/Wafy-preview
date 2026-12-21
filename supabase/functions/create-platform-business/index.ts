@@ -85,15 +85,6 @@ Deno.serve(async (req: Request) => {
     }
 
 
-    // Persistent server-side throttles: 3 business-owner invitations per
-    // platform admin/hour and 3 attempts for the same email/hour.
-    if (!await consumeInviteLimit("business_owner_inviter", callerData.user.id, 3)) {
-      return json(429, { error: "تم تجاوز حد دعوات أصحاب الأنشطة. حاول لاحقًا." }, origin);
-    }
-    if (!await consumeInviteLimit("business_owner_target", ownerEmail, 3)) {
-      return json(429, { error: "تم إرسال عدد كبير من الدعوات لهذا البريد. حاول لاحقًا." }, origin);
-    }
-
     // Resolve the owner account. Fail closed if the Auth directory cannot be
     // completely searched; never create a second account based on a partial scan.
     let targetUser: { id: string; confirmed: boolean; userMetadata?: Record<string, unknown> } | null = null;
@@ -154,6 +145,13 @@ Deno.serve(async (req: Request) => {
     const ownerInviteUrl = new URL(APP_URL);
     ownerInviteUrl.searchParams.set("wafy_flow", "business_owner_invite");
     if (!targetUser) {
+      // Apply invitation limits only when an email will actually be sent.
+      if (!await consumeInviteLimit("business_owner_inviter", callerData.user.id, 3)) {
+        return json(429, { error: "تم تجاوز حد دعوات أصحاب الأنشطة. حاول لاحقًا." }, origin);
+      }
+      if (!await consumeInviteLimit("business_owner_target", ownerEmail, 3)) {
+        return json(429, { error: "تم إرسال عدد كبير من الدعوات لهذا البريد. حاول لاحقًا." }, origin);
+      }
       const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
         data: { wafy_invitation: "business_owner" },
         redirectTo: ownerInviteUrl.toString(),
@@ -204,6 +202,29 @@ Deno.serve(async (req: Request) => {
     // first, then resend the invitation. A mail-provider/Auth error can no
     // longer hide a successfully created business from the retry path.
     if (resendExistingPendingInvite) {
+      // The business may already be committed. If the retry limit is reached,
+      // report that durable success and keep the same request ID for recovery.
+      let resendAllowed = false;
+      try {
+        const inviterAllowed = await consumeInviteLimit("business_owner_inviter", callerData.user.id, 3);
+        const targetAllowed = inviterAllowed
+          ? await consumeInviteLimit("business_owner_target", ownerEmail, 3)
+          : false;
+        resendAllowed = inviterAllowed && targetAllowed;
+      } catch (_rateLimitError) {
+        resendAllowed = false;
+      }
+      if (!resendAllowed) {
+        return json(200, {
+          success: true,
+          business_created: true,
+          business_id: created.business_id,
+          invitation_sent: false,
+          invitation_pending: true,
+          replayed: created.replayed === true,
+          warning: "تم إنشاء النشاط وربط صاحبه بالفعل، لكن تعذر إرسال الدعوة الآن بسبب حد المحاولات أو تعذر خدمة الحماية. أعد المحاولة لاحقًا بنفس البيانات؛ لن يُنشأ نشاط مكرر.",
+        }, origin);
+      }
       const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
         data: { wafy_invitation: "business_owner" },
         redirectTo: ownerInviteUrl.toString(),
