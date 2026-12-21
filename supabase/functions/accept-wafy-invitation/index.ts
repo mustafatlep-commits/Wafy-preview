@@ -101,6 +101,14 @@ Deno.serve(async (req: Request) => {
     if (!data?.success) {
       return json(409, { error: "لم يؤكد الخادم قبول الدعوة." }, origin);
     }
+    if (data.requires_password_setup === true) {
+      const { error: metadataError } = await adminClient.auth.admin.updateUserById(user.id, {
+        user_metadata: { ...(user.user_metadata ?? {}), wafy_password_setup_pending: true },
+      });
+      if (metadataError) {
+        return json(503, { error: "تم قبول الدعوة، لكن تعذر حفظ حالة إعداد كلمة المرور. أعد فتح رابط الدعوة للمحاولة مرة أخرى." }, origin);
+      }
+    }
     return json(200, data, origin);
   } catch {
     return json(500, { error: "تعذر إكمال قبول الدعوة. لم يتم تأكيد منح الصلاحية." }, origin);
