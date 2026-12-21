@@ -343,7 +343,8 @@ function renderBranchCustomerBalance(){
 }
 function branchAdminMarkup(prefix){
  return '<div class="settingsgrid"><label class="field">اسم الفرع<input id="'+prefix+'BranchName" maxlength="120" placeholder="مثال: فرع المنيب"></label><label class="field">عنوان الفرع<input id="'+prefix+'BranchAddress" maxlength="250" placeholder="العنوان"></label><label class="field">هاتف الفرع<input id="'+prefix+'BranchPhone" maxlength="40" inputmode="tel"></label></div>'+
- '<div class="muted" id="'+prefix+'BranchLimitStatus" style="margin:8px 0">جارٍ التحقق من حد الفروع حسب الباقة...</div>'+\n '<button class="primary" type="button" data-branch-action="create" data-prefix="'+prefix+'">＋ إضافة الفرع</button>'+
+ '<div class="muted" id="'+prefix+'BranchLimitStatus" style="margin:8px 0">جارٍ التحقق من حد الفروع حسب الباقة...</div>'+
+ '<button class="primary" type="button" data-branch-action="create" data-prefix="'+prefix+'">＋ إضافة الفرع</button>'+
  '<div class="muted" id="'+prefix+'BranchStatus" role="status" style="margin:9px 0">جارٍ تحميل الفروع...</div>'+
  '<div class="tablewrap"><table class="data"><thead><tr><th>الفرع</th><th>العنوان</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'BranchRows"></tbody></table></div>'+
  '<div class="panel" style="margin-top:14px"><h4>تعيين مسؤول أو موظف لفرع</h4>'+
