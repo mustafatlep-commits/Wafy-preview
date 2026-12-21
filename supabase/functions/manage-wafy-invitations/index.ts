@@ -77,30 +77,17 @@ Deno.serve(async (req: Request) => {
     if (action === "revoke") {
       const invitationId = typeof body.invitation_id === "string" ? body.invitation_id : "";
       if (!/^[0-9a-f-]{36}$/i.test(invitationId)) return json(400, { error: "دعوة غير صالحة." }, origin);
-      const { data: invitation, error } = await admin.from("wafy_pending_invitations")
-        .select("id,invitation_type,business_id,branch_id,role,accepted_at,revoked_at")
-        .eq("id", invitationId).maybeSingle();
-      if (error || !invitation) return json(404, { error: "الدعوة غير موجودة." }, origin);
-      if (invitation.accepted_at || invitation.revoked_at) return json(409, { error: "الدعوة لم تعد معلقة." }, origin);
-      let allowed = platform;
-      if (invitation.invitation_type === "business_owner") {
-        if (!platform) return json(403, { error: "دعوات أصحاب الأنشطة لا يلغيها إلا صاحب المنصة." }, origin);
-      } else if (!platform) {
-        const [bm, manager] = await Promise.all([
-          admin.from("business_members").select("role").eq("business_id", invitation.business_id).eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
-          admin.from("branch_members").select("role").eq("business_id", invitation.business_id).eq("branch_id", invitation.branch_id).eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
-        ]);
-        if (bm.error || manager.error) return json(503, { error: "تعذر التحقق من صلاحيات الإلغاء." }, origin);
-        const businessAdmin = ["owner", "admin"].includes(bm.data?.role ?? "");
-        const branchManager = manager.data?.role === "manager" && invitation.role === "staff";
-        allowed = businessAdmin || branchManager;
+      const { data: revoked, error } = await admin.rpc("wafy_revoke_pending_invitation", {
+        p_invitation_id: invitationId,
+        p_actor_id: caller.id,
+      });
+      if (error) {
+        const message = error.message?.includes("ليس لديك صلاحية")
+          ? "ليس لديك صلاحية إلغاء هذه الدعوة."
+          : "تعذر إلغاء الدعوة بأمان.";
+        return json(error.message?.includes("ليس لديك صلاحية") ? 403 : 503, { error: message }, origin);
       }
-      if (!allowed) return json(403, { error: "ليس لديك صلاحية إلغاء هذه الدعوة." }, origin);
-      const { data: updated, error: updateError } = await admin.from("wafy_pending_invitations")
-        .update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
-        .is("accepted_at", null).is("revoked_at", null).select("id").maybeSingle();
-      if (updateError) return json(503, { error: "تعذر إلغاء الدعوة." }, origin);
-      if (!updated) return json(409, { error: "تم قبول الدعوة أو إلغاؤها بالفعل." }, origin);
+      if (revoked !== true) return json(409, { error: "الدعوة لم تعد معلقة أو انتهت صلاحيتها." }, origin);
       return json(200, { success: true, revoked: true }, origin);
     }
     return json(400, { error: "إجراء غير معروف." }, origin);
