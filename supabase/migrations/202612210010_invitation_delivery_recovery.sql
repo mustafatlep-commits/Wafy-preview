@@ -380,6 +380,9 @@ BEGIN
   WHERE i.id = p_invitation_id
   FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
+  IF v_invitation.invited_by <> p_actor_id THEN
+    RAISE EXCEPTION 'ليس لديك صلاحية تفعيل هذه الدعوة';
+  END IF;
   -- The recipient may have accepted immediately after opening the email,
   -- before this delivery-confirmation call reached the database.
   IF v_invitation.accepted_at IS NOT NULL THEN RETURN true; END IF;
@@ -387,9 +390,6 @@ BEGIN
     RETURN false;
   END IF;
   IF v_invitation.delivery_confirmed_at IS NOT NULL THEN RETURN true; END IF;
-  IF v_invitation.invited_by <> p_actor_id THEN
-    RAISE EXCEPTION 'ليس لديك صلاحية تفعيل هذه الدعوة';
-  END IF;
 
   IF v_invitation.invitation_type = 'branch_staff' THEN
     PERFORM 1 FROM public.branches b
