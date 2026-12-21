@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
 
     // Resolve the owner account. Fail closed if the Auth directory cannot be
     // completely searched; never create a second account based on a partial scan.
-    let targetUser: { id: string; confirmed: boolean } | null = null;
+    let targetUser: { id: string; confirmed: boolean; userMetadata?: Record<string, unknown> } | null = null;
     let lookupComplete = false;
     for (let page = 1; page <= 20; page++) {
       const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
