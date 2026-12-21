@@ -163,7 +163,8 @@ Deno.serve(async (req: Request) => {
         p_invitation_id: invitationId, p_actor_id: callerData.user.id,
       });
       if (activationError || activated !== true) {
-        await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+        await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
+        .is("accepted_at", null).is("delivery_confirmed_at", null);
         return json(503, { error: "تعذر تفعيل رابط دعوة المالك. لم يتم إنشاء النشاط؛ أعد المحاولة بعد مراجعة الصلاحيات." }, origin);
       }
       inviteUrl.search = "";
@@ -185,7 +186,8 @@ Deno.serve(async (req: Request) => {
     });
     if (inviteError || !invited.user || (invited.user.email ?? "").toLowerCase() !== ownerEmail || (targetUser && invited.user.id !== targetUser.id)) {
       await adminClient.from("wafy_pending_invitations")
-        .update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+        .update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
+        .is("accepted_at", null).is("delivery_confirmed_at", null);
       return json(409, {
         error: "تعذر إرسال رسالة دعوة المالك من Supabase Auth. لم يتم إنشاء النشاط أو العضوية، وأُلغي الرابط.",
         invitation_sent: false, business_created: false, membership_changed: false,
@@ -195,7 +197,8 @@ Deno.serve(async (req: Request) => {
       p_invitation_id: invitationId, p_actor_id: callerData.user.id,
     });
     if (activationError || activated !== true) {
-      await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+      await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
+        .is("accepted_at", null).is("delivery_confirmed_at", null);
       return json(503, { error: "وصلت رسالة دعوة المالك لكن تعذر تفعيل الرابط بأمان. أعد إصدار الدعوة بعد مراجعة الصلاحيات.", invitation_sent: true, business_created: false }, origin);
     }
     return json(200, {
