@@ -516,7 +516,10 @@ async function loadBranchStaffPortal(){
  if(!available.length)throw new Error('لا توجد فروع نشطة متاحة لهذا الحساب.');
  const selector=document.getElementById('branchStaffSelector');
  selector.innerHTML=available.map((x,i)=>'<option value="'+safe(x.branch_id)+'">'+safe(x.branch.name)+' · '+(x.role==='manager'?'مسؤول فرع':'موظف')+'</option>').join('');
- if(wafyPreferredBranchId&&available.some(x=>x.branch_id===wafyPreferredBranchId))selector.value=wafyPreferredBranchId;
+ if(wafyPreferredBranchId){
+  if(!available.some(x=>x.branch_id===wafyPreferredBranchId))throw new Error('تم قبول الدعوة، لكن لم تظهر عضوية الفرع المحدد. راجع صلاحيات قراءة عضوية الفرع.');
+  selector.value=wafyPreferredBranchId;
+ }
  wafyPreferredBranchId=null;sessionStorage.removeItem('wafy_preferred_branch_id');
  const renderSelected=()=>{
   const selected=available.find(x=>x.branch_id===selector.value)||available[0];
