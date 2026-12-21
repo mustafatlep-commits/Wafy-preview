@@ -820,6 +820,9 @@ function syncCloudState(recordPointChanges=true){
  return cloudSyncPromise;
 }
 async function syncCloudStateNow(recordPointChanges=true){
+ // The broad cloud sync is an owner/platform-admin workflow only. Branch users
+ // must use branch-scoped RPCs and must never write shared business records here.
+ if(currentRole!=='business_owner'&&currentRole!=='super_admin')throw new Error('المزامنة العامة متاحة لصاحب النشاط وصاحب المنصة فقط. استخدم عمليات الفرع المخصصة.');
  if(activeStoreBusinessId!==cloudBusinessId)throw new Error('تم إيقاف المزامنة لحماية بيانات النشاط الحالي.');
  try{
   const bp=state.businessProfile||{};const businessUpdate={phone:bp.phone||null,email:bp.email||null};if(bp.name||state.business)businessUpdate.name=bp.name||state.business;const bu=await supabaseClient.from('businesses').update(businessUpdate).eq('id',cloudBusinessId);if(bu.error)throw bu.error;
