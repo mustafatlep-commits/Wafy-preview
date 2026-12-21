@@ -15,6 +15,7 @@ CREATE TABLE public.wafy_pending_invitations (
     CHECK (token_hash ~ '^[0-9a-f]{64}$'),
   invited_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   business_id uuid REFERENCES public.businesses(id) ON DELETE CASCADE,
+  created_business_id uuid REFERENCES public.businesses(id) ON DELETE SET NULL,
   branch_id uuid,
   role text,
   business_payload jsonb,
@@ -145,7 +146,7 @@ BEGIN
       RETURN pg_catalog.jsonb_build_object(
         'success', true,
         'invitation_type', v_invitation.invitation_type,
-        'business_id', v_invitation.business_id,
+        'business_id', COALESCE(v_invitation.created_business_id, v_invitation.business_id),
         'branch_id', v_invitation.branch_id,
         'replayed', true
       );
@@ -319,7 +320,8 @@ BEGIN
   VALUES (v_business_id, p_user_id, 'owner', true);
 
   UPDATE public.wafy_pending_invitations
-  SET accepted_at = pg_catalog.now(), accepted_by = p_user_id
+  SET accepted_at = pg_catalog.now(), accepted_by = p_user_id,
+      created_business_id = v_business_id
   WHERE id = v_invitation.id;
 
   RETURN pg_catalog.jsonb_build_object(
