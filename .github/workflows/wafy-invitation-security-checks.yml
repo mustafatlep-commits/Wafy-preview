@@ -18,6 +18,7 @@ on:
       - fix/auth-invitation-lifecycle
       - fix/require-branch-invitation-consent
       - security/fail-closed-unverified-invitations
+      - security/single-use-invitation-acceptance
   push:
     branches:
       - feature/branch-staff-foundation
@@ -90,6 +91,7 @@ jobs:
         run: |
           deno check supabase/functions/invite-branch-staff/index.ts
           deno check supabase/functions/create-platform-business/index.ts
+          deno check supabase/functions/accept-wafy-invitation/index.ts
       - name: Assert invitation endpoints remain fail-closed
         run: |
           python - <<'PY'
@@ -110,6 +112,15 @@ jobs:
               raise SystemExit("Both invitation endpoints must explicitly fail closed")
           if 'rpc("is_platform_admin")' not in owner:
               raise SystemExit("Owner endpoint must preserve the platform-admin authorization check")
+          accept = Path("supabase/functions/accept-wafy-invitation/index.ts").read_text(encoding="utf-8")
+          migration = Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql").read_text(encoding="utf-8")
+          for item in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "wafy_accept_pending_invitation"]:
+              if item not in accept:
+                  raise SystemExit(f"Invitation acceptance endpoint is missing {item}")
+          for item in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "GRANT EXECUTE ON FUNCTION public.wafy_accept_pending_invitation(text, uuid, text)\\n  TO service_role"]:
+              if item not in migration:
+                  raise SystemExit(f"Invitation acceptance migration is missing {item}")
+          print("Invitation acceptance identity, token hashing, and single-use assertions passed")
           print("Invitation endpoints fail-closed assertions passed")
           PY
 
@@ -135,6 +146,7 @@ jobs:
               Path("supabase/migrations/202612210004_platform_admin_point_rules.sql"),
               Path("supabase/migrations/202612210005_secure_branch_membership_assignment.sql"),
               Path("supabase/migrations/202612210006_idempotent_branch_loyalty_operations.sql"),
+              Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
