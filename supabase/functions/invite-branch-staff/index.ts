@@ -169,22 +169,20 @@ Deno.serve(async (req: Request) => {
       if (businessMembership.data) return json(409, { error: "هذا الحساب لديه صلاحية عامة في النشاط ولا يمكن إضافته كموظف فرع." }, origin);
     }
 
-    const { error: revokeError } = await adminClient.from("wafy_pending_invitations")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("invitation_type", "branch_staff").eq("branch_id", branchId)
-      .eq("email", email).is("accepted_at", null).is("revoked_at", null);
-    if (revokeError) return json(503, { error: "تعذر إلغاء رابط الدعوة السابق بأمان؛ لم يتم إصدار رابط جديد." }, origin);
-
     const invitationId = crypto.randomUUID();
     const token = randomToken();
     const tokenHash = await sha256Hex(token);
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const { error: insertError } = await adminClient.from("wafy_pending_invitations").insert({
-      id: invitationId, invitation_type: "branch_staff", email, token_hash: tokenHash,
-      invited_by: caller.id, business_id: branch.business_id, branch_id: branchId,
-      role: requestedRole, requires_password_setup: !targetUser?.emailConfirmed, business_payload: null, expires_at: expiresAt,
+    const { data: issuedId, error: issueError } = await adminClient.rpc("wafy_issue_pending_invitation", {
+      p_invitation_id: invitationId, p_invitation_type: "branch_staff", p_email: email,
+      p_token_hash: tokenHash, p_invited_by: caller.id, p_business_id: branch.business_id,
+      p_branch_id: branchId, p_role: requestedRole,
+      p_requires_password_setup: !targetUser?.emailConfirmed, p_business_payload: null,
+      p_expires_at: expiresAt,
     });
-    if (insertError) return json(409, { error: "تعذر إنشاء دعوة جديدة. قد تكون هناك دعوة أخرى قيد الإصدار؛ حاول مرة أخرى." }, origin);
+    if (issueError || issuedId !== invitationId) {
+      return json(409, { error: "تعذر إصدار الدعوة بأمان. لم يتم إلغاء الدعوة السابقة.", invitation_sent: false }, origin);
+    }
 
     const inviteUrl = new URL(appUrl);
     inviteUrl.searchParams.set("wafy_invitation_id", invitationId);
