@@ -2,6 +2,7 @@
 -- A request UUID is generated once by the client and reused until a confirmed success.
 -- The old RPC signatures are made non-callable by browser roles; the wrappers below
 -- serialize each request, return the first result on retry, and reject key reuse
+-- Cached responses are tagged as replayed so clients can recover without misreporting a new transaction.
 -- with a different payload.
 
 BEGIN;
