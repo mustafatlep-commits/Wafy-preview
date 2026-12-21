@@ -639,7 +639,7 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  }
  if(requestedMode==='branch_staff'){
   try{await loadBranchStaffPortal();return}catch(e){
-   currentRole=null;await supabaseClient.auth.signOut();authGate.style.display='grid';app.style.display='none';
+   currentRole=null;authGate.style.display='grid';app.style.display='none';
    showAuthError('تعذر فتح مساحة موظف الفرع: '+(e.message||e));return;
   }
  }
