@@ -190,6 +190,13 @@ Deno.serve(async (req: Request) => {
     inviteUrl.searchParams.set("wafy_invitation_kind", "branch_staff");
 
     if (targetUser?.emailConfirmed) {
+      const { data: activated, error: activationError } = await adminClient.rpc("wafy_activate_pending_invitation", {
+        p_invitation_id: invitationId, p_actor_id: caller.id,
+      });
+      if (activationError || activated !== true) {
+        await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+        return json(503, { error: "تعذر تفعيل رابط الدعوة. لم تتغير العضوية؛ أعد إصدار الدعوة بعد مراجعة الصلاحيات." }, origin);
+      }
       inviteUrl.search = "";
       inviteUrl.hash = new URLSearchParams({
         wafy_invitation_id: invitationId,
@@ -214,6 +221,13 @@ Deno.serve(async (req: Request) => {
         error: "تعذر إرسال رسالة تفعيل الحساب من Supabase Auth. لم تُمنح أي عضوية، وأُلغي رابط الدعوة.",
         invitation_sent: false, membership_changed: false,
       }, origin);
+    }
+    const { data: activated, error: activationError } = await adminClient.rpc("wafy_activate_pending_invitation", {
+      p_invitation_id: invitationId, p_actor_id: caller.id,
+    });
+    if (activationError || activated !== true) {
+      await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+      return json(503, { error: "وصلت رسالة الدعوة لكن تعذر تفعيل الرابط بأمان. أعد إصدار الدعوة بعد مراجعة الصلاحيات.", invitation_sent: true }, origin);
     }
     return json(200, {
       success: true, invitation_sent: true, share_required: false,
