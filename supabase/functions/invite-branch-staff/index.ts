@@ -192,6 +192,12 @@ Deno.serve(async (req: Request) => {
     inviteUrl.searchParams.set("wafy_invitation_kind", "branch_staff");
 
     if (targetUser?.emailConfirmed) {
+      inviteUrl.search = "";
+      inviteUrl.hash = new URLSearchParams({
+        wafy_invitation_id: invitationId,
+        wafy_invitation_token: token,
+        wafy_invitation_kind: "branch_staff",
+      }).toString();
       return json(200, {
         success: true, invitation_sent: false, share_required: true,
         share_url: inviteUrl.toString(), expires_at: expiresAt,
