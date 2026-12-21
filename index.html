@@ -500,13 +500,17 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  }
  if(!session){currentRole=null;authGate.style.display=landingLoginRequested?'grid':'none';document.getElementById('wafyLanding').style.display=landingLoginRequested?'none':'';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';return}
  if(isBranchInviteLink()){
-  const ownerInvite=isBusinessOwnerInviteLink();
-  staffLoginMode=ownerInvite?'business_owner':'branch_staff';
-  localStorage.setItem('wafy_staff_login_mode',staffLoginMode);
-  document.querySelector('#branchInviteSetup h2').textContent=ownerInvite?'تفعيل حساب صاحب النشاط':'تفعيل حساب موظف الفرع';
-  document.querySelector('#branchInviteSetup .brand small').textContent=ownerInvite?'Business owner invitation':'Branch staff invitation';
-  document.querySelector('#branchInviteSetup p').textContent=ownerInvite?'أنشئ كلمة مرور لحسابك لبدء إدارة نشاطك على WAFY.':'أنشئ كلمة مرور لحسابك لإكمال قبول الدعوة.';
-  showBranchInviteSetup();return;
+  // URL query/hash markers are not proof of an invitation. Never let them
+  // trigger password changes or grant access; require the future server-side
+  // token verification + authenticated acceptance flow.
+  currentRole=null;
+  document.getElementById('branchInviteSetup').style.display='none';
+  document.getElementById('branchStaffPortal').style.display='none';
+  document.getElementById('customerPortal').style.display='none';
+  app.style.display='none';
+  authGate.style.display='grid';
+  showAuthError('رابط الدعوة غير قابل للتفعيل حاليًا. لم يتم تغيير كلمة المرور أو منح أي صلاحية. اطلب إعادة إرسال دعوة آمنة بعد تفعيل قبول الدعوات.');
+  return;
  }
  document.getElementById('wafyLanding').style.display='none';
  document.getElementById('branchInviteSetup').style.display='none';
