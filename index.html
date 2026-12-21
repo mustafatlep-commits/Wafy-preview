@@ -255,6 +255,7 @@ let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=local
 const authGate=document.getElementById('authGate');
 let landingLoginRequested=false;
 let branchInviteCompletionInProgress=false;
+let skipPendingBranchInboxOnce=false;
 const authError=document.getElementById('authError');
 function showAuthError(message){authError.textContent=message;authError.style.display='block'}
 function setAuthStatus(message,type=''){const el=document.getElementById('authCloudStatus');if(!el)return;el.textContent=message;el.className='auth-cloud-status'+(type?' '+type:'')}
@@ -497,6 +498,7 @@ async function showPendingBranchInvitations(){
  document.getElementById('branchPendingLater').onclick=async()=>{
   root.style.display='none';
   status.textContent='';
+  skipPendingBranchInboxOnce=true;
   await verifyOwner({user:{id:currentUserId}},staffLoginMode);
  };
  document.getElementById('branchPendingLogout').onclick=async()=>{await supabaseClient.auth.signOut();window.location.reload();};
@@ -563,7 +565,8 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  document.getElementById('wafyLanding').style.display='none';
  document.getElementById('branchInviteSetup').style.display='none';
  currentUserId=session.user.id;
- if(await showPendingBranchInvitations())return;
+ if(!skipPendingBranchInboxOnce&&await showPendingBranchInvitations())return;
+ skipPendingBranchInboxOnce=false;
  const {data:admin,error:adminError}=await supabaseClient.from('platform_admins').select('role').eq('user_id',session.user.id).maybeSingle();
  if(adminError){showAuthError('تعذر التحقق من صلاحيات الحساب. راجع سياسات Supabase. التفاصيل: '+adminError.message);authGate.style.display='grid';return}
  const normalizedRole=String(admin?.role||'').trim().toLowerCase().replace(/\s+/g,' ');
