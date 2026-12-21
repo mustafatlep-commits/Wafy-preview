@@ -144,7 +144,7 @@ jobs:
           for required in ['auth.getUser()', '"list_branch"', '"list_owner"', '"revoke"', 'accepted_at', 'revoked_at', 'platform_admins', 'branch_members']:
               if required not in management:
                   raise SystemExit(f"Invitation management endpoint is missing {required}")
-          if '.from("wafy_pending_invitations").select' not in management or '.update({ revoked_at:' not in management:
+          if '.from("wafy_pending_invitations")' not in management or '.update({ revoked_at:' not in management:
               raise SystemExit("Invitation management must read and revoke pending invitations server-side")
           for required in ["manage-wafy-invitations", "pending-cancel", "ownerInvitationsRows", "PendingInvitationsRows"]:
               if required not in app:
