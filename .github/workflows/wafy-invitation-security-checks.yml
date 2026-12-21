@@ -131,10 +131,10 @@ jobs:
           if acceptance_call < 0 or password_update < 0 or acceptance_call > password_update:
               raise SystemExit("New-account UI must accept the invitation before updating the password")
           for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation", "wafy_password_setup_pending"]:
-          if "invite.setPassword" in app or "wafy_set_password" in app:
-              raise SystemExit("Password setup must be driven by the server-side invitation record, not URL flags")
               if required not in app:
                   raise SystemExit(f"Invitation UI is missing {required}")
+          if "invite.setPassword" in app or "wafy_set_password" in app:
+              raise SystemExit("Password setup must be driven by the server-side invitation record, not URL flags")
 
           print("Invitation issuance, email-bound acceptance, single-use, and UI ordering assertions passed")
           PY
