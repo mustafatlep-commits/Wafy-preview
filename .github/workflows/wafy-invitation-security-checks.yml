@@ -122,7 +122,7 @@ jobs:
           for required in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "p_invitation_id", "wafy_accept_pending_invitation"]:
               if required not in accept:
                   raise SystemExit(f"Acceptance endpoint is missing {required}")
-          for required in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "p_invitation_id uuid", "p_user_id IS NULL", "p_token_hash !~ '^[0-9a-f]{64}
+          for required in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "p_invitation_id uuid", "p_user_id IS NULL", "p_token_hash !~ '^[0-9a-f]{64}$'", "wafy_pending_branch_invitation_unique", "wafy_pending_owner_invitation_unique", "TO service_role"]:
               if required not in migration:
                   raise SystemExit(f"Invitation migration is missing {required}")
 
