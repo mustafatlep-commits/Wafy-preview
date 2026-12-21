@@ -658,7 +658,9 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  }
  const acceptedInvitationUserId=sessionStorage.getItem('wafy_invitation_accepted_user_id');
  if(acceptedInvitationUserId&&acceptedInvitationUserId!==session.user.id){
-  ['wafy_invitation_accepted_user_id','wafy_password_setup_pending','wafy_password_setup_user_id','wafy_preferred_business_id','wafy_preferred_branch_id'].forEach(key=>sessionStorage.removeItem(key));
+  ['wafy_invitation_accepted_user_id','wafy_preferred_business_id','wafy_preferred_branch_id'].forEach(key=>sessionStorage.removeItem(key));
+  ['wafy_password_setup_pending','wafy_password_setup_user_id'].forEach(key=>localStorage.removeItem(key));
+  updateInvitationPasswordRecoveryButton();
   wafyPreferredBusinessId=null;wafyPreferredBranchId=null;
  }
  if(localStorage.getItem('wafy_password_setup_pending')==='1'&&localStorage.getItem('wafy_password_setup_user_id')===session.user.id){
