@@ -1,10 +1,8 @@
 // WAFY platform-admin business creation and owner invitation.
-// The service-role key is used only in this server-side Edge Function.
+// Temporarily fail closed until owner invitations have server-side single-use acceptance.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const ALLOWED_ORIGINS = new Set(["https://mustafatlep-commits.github.io"]);
-const APP_URL = "https://mustafatlep-commits.github.io/Wafy-preview/";
-
 const corsHeaders = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin)
     ? origin
@@ -27,10 +25,7 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return json(500, { error: "Server configuration is incomplete" }, origin);
-  }
+  if (!supabaseUrl || !anonKey) return json(500, { error: "Server configuration is incomplete" }, origin);
 
   const authorization = req.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return json(401, { error: "Authentication required" }, origin);
@@ -39,45 +34,20 @@ Deno.serve(async (req: Request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const { data: callerData, error: callerError } = await callerClient.auth.getUser();
+  if (callerError || !callerData.user) return json(401, { error: "Invalid or expired session" }, origin);
 
-    const consumeInviteLimit = async (scope: string, subject: string, limit: number) => {
-      const { data, error } = await adminClient.rpc("wafy_consume_invitation_rate_limit", {
-        p_scope: scope,
-        p_subject: subject,
-        p_limit: limit,
-        p_window_seconds: 3600,
-      });
-      if (error) throw new Error("Invitation rate-limit service is unavailable");
-      return data === true;
-    };
-
-
-  try {
-    const { data: callerData, error: callerError } = await callerClient.auth.getUser();
-    if (callerError || !callerData.user) return json(401, { error: "Invalid or expired session" }, origin);
-
-    // Authorize platform-admin access before using the service-role client for any
-    // Auth directory lookup or account creation. The database RPC re-checks this
-    // permission later, but that check alone would be too late to protect Auth admin APIs.
-    const { data: isPlatformAdmin, error: adminCheckError } = await callerClient.rpc("is_platform_admin");
-    if (adminCheckError || isPlatformAdmin !== true) {
-      return json(403, { error: "هذه العملية متاحة لصاحب المنصة فقط" }, origin);
-    }
-
-    // Fail closed until owner invitations use a server-verified, single-use
-    // acceptance record. The current flow creates business ownership before
-    // the invited person proves control of the email/account.
-    return json(503, {
-      error: "دعوات أصحاب الأنشطة متوقفة مؤقتًا حتى اكتمال قبول الدعوة الآمن. لم يتم إنشاء نشاط أو عضوية.",
-      invitation_sent: false,
-      business_created: false,
-      membership_changed: false,
-    }, origin);
-
-  } catch (_error) {
-    return json(400, { error: "تعذر معالجة طلب إنشاء النشاط." }, origin);
+  // Verify the caller's platform role, but do not create an Auth user,
+  // business, or owner membership until a verified invitation is accepted.
+  const { data: isPlatformAdmin, error: adminCheckError } = await callerClient.rpc("is_platform_admin");
+  if (adminCheckError || isPlatformAdmin !== true) {
+    return json(403, { error: "هذه العملية متاحة لصاحب المنصة فقط" }, origin);
   }
+
+  return json(503, {
+    error: "دعوات أصحاب الأنشطة متوقفة مؤقتًا حتى اكتمال قبول الدعوة الآمن. لم يتم إنشاء نشاط أو عضوية.",
+    invitation_sent: false,
+    business_created: false,
+    membership_changed: false,
+  }, origin);
 });
