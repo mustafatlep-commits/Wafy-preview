@@ -42,6 +42,7 @@ DECLARE
   v_business_email text;
   v_address text;
   v_authorized boolean := false;
+  v_scope text;
 BEGIN
   IF COALESCE(auth.role(), '') <> 'service_role' THEN RAISE EXCEPTION 'Service role required'; END IF;
   IF p_invitation_id IS NULL OR p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$'
@@ -67,7 +68,27 @@ BEGIN
   END IF;
   IF v_invitation.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'تم إلغاء هذه الدعوة'; END IF;
   IF v_invitation.expires_at <= pg_catalog.now() THEN RAISE EXCEPTION 'انتهت صلاحية هذه الدعوة'; END IF;
-  IF v_invitation.delivery_confirmed_at IS NULL THEN RAISE EXCEPTION 'الدعوة لم يتم إرسالها أو تفعيلها بعد'; END IF;
+
+  -- Possession of the unguessable token proves delivery. This also closes the
+  -- small race where a recipient opens an email before the sender's RPC returns.
+  IF v_invitation.invitation_type = 'branch_staff' THEN
+    v_scope := 'branch_staff:' || v_invitation.branch_id::text || ':' || v_invitation.email;
+  ELSE
+    v_scope := 'business_owner:' || v_invitation.email;
+  END IF;
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_scope, 0));
+  UPDATE public.wafy_pending_invitations
+  SET revoked_at = pg_catalog.now()
+  WHERE id <> v_invitation.id
+    AND invitation_type = v_invitation.invitation_type
+    AND email = v_invitation.email
+    AND delivery_confirmed_at IS NOT NULL
+    AND accepted_at IS NULL AND revoked_at IS NULL
+    AND ((v_invitation.invitation_type = 'branch_staff' AND branch_id = v_invitation.branch_id)
+      OR v_invitation.invitation_type = 'business_owner');
+  UPDATE public.wafy_pending_invitations
+  SET delivery_confirmed_at = COALESCE(delivery_confirmed_at, pg_catalog.now())
+  WHERE id = v_invitation.id;
 
   IF v_invitation.invitation_type = 'branch_staff' THEN
     PERFORM 1 FROM public.branches b WHERE b.id = v_invitation.branch_id
@@ -154,6 +175,8 @@ BEGIN
     'business_id', v_business_id, 'requires_password_setup', v_invitation.requires_password_setup, 'membership_created', true);
 END;
 $function$;
+
+
 
 CREATE OR REPLACE FUNCTION public.wafy_issue_pending_invitation(
   p_invitation_id uuid, p_invitation_type text, p_email text, p_token_hash text,
@@ -267,12 +290,14 @@ BEGIN
   FROM public.wafy_pending_invitations i
   WHERE i.id = p_invitation_id
   FOR UPDATE;
-  IF NOT FOUND OR v_invitation.accepted_at IS NOT NULL
-     OR v_invitation.revoked_at IS NOT NULL
-     OR v_invitation.expires_at <= pg_catalog.now()
-     OR v_invitation.delivery_confirmed_at IS NOT NULL THEN
+  IF NOT FOUND THEN RETURN false; END IF;
+  -- The recipient may have accepted immediately after opening the email,
+  -- before this delivery-confirmation call reached the database.
+  IF v_invitation.accepted_at IS NOT NULL THEN RETURN true; END IF;
+  IF v_invitation.revoked_at IS NOT NULL OR v_invitation.expires_at <= pg_catalog.now() THEN
     RETURN false;
   END IF;
+  IF v_invitation.delivery_confirmed_at IS NOT NULL THEN RETURN true; END IF;
   IF v_invitation.invited_by <> p_actor_id THEN
     RAISE EXCEPTION 'ليس لديك صلاحية تفعيل هذه الدعوة';
   END IF;
