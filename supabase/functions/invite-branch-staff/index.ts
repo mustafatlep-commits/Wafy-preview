@@ -310,23 +310,17 @@ Deno.serve(async (req: Request) => {
       if (pendingInviteError) {
         const { data: existingPending, error: existingPendingError } = await adminClient
           .from("wafy_branch_invitations")
-          .select("id")
+          .select("id,role")
           .eq("branch_id", branchId)
           .eq("user_id", targetUser.id)
           .eq("status", "pending")
           .gt("expires_at", new Date().toISOString())
           .maybeSingle();
-        if (existingPendingError || !existingPending) {
-          return json(409, { error: "تعذر إنشاء دعوة جديدة؛ قد توجد دعوة سابقة أو تعارض متزامن.", invitation_sent: false }, origin);
+        if (existingPendingError || !existingPending || existingPending.role !== requestedRole) {
+          return json(409, { error: "توجد دعوة معلقة لهذا الحساب بدور مختلف أو تعارض متزامن. انتظر حسم الدعوة الحالية قبل إنشاء أخرى.", invitation_sent: false }, origin);
         }
-        const updated = await adminClient.from("wafy_branch_invitations")
-          .update({ role: requestedRole, invited_by: caller.id, invited_email: email,
-            expires_at: invitationPayload.expires_at })
-          .eq("id", existingPending.id)
-          .eq("status", "pending")
-          .select("id").single();
-        pendingInvite = updated.data;
-        pendingInviteError = updated.error;
+        // Reuse the existing same-role invitation without changing its issuer,
+        // role, or expiry; concurrent inviters cannot overwrite one another.
       }
       if (pendingInviteError || !pendingInvite) {
         return json(500, {
