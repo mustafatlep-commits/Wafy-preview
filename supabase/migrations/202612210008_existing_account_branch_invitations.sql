@@ -111,6 +111,39 @@ BEGIN
     RAISE EXCEPTION 'لديك بالفعل صلاحية عامة في هذا النشاط؛ لا يمكن قبول عضوية فرع';
   END IF;
 
+  -- Revalidate the inviter at acceptance time so a removed manager or
+  -- deactivated business admin cannot leave a still-usable stale invitation.
+  IF NOT (
+    EXISTS (
+      SELECT 1 FROM public.platform_admins pa
+      WHERE pa.user_id=v_invitation.invited_by
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.business_members bm
+      WHERE bm.business_id=v_invitation.business_id
+        AND bm.user_id=v_invitation.invited_by
+        AND bm.is_active=true
+        AND bm.role IN ('owner','admin')
+    )
+    OR (
+      v_invitation.role='staff'
+      AND EXISTS (
+        SELECT 1 FROM public.branch_members inviter
+        JOIN public.branches inviter_branch
+          ON inviter_branch.id=inviter.branch_id
+         AND inviter_branch.business_id=inviter.business_id
+        WHERE inviter.business_id=v_invitation.business_id
+          AND inviter.branch_id=v_invitation.branch_id
+          AND inviter.user_id=v_invitation.invited_by
+          AND inviter.role='manager'
+          AND inviter.is_active=true
+          AND inviter_branch.is_active=true
+      )
+    )
+  ) THEN
+    RAISE EXCEPTION 'لم يعد لدى مُرسل الدعوة صلاحية إدارة هذا الفرع';
+  END IF;
+
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtext(v_invitation.branch_id::text),
     pg_catalog.hashtext(v_user_id::text)
