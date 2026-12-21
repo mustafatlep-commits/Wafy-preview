@@ -90,6 +90,28 @@ jobs:
         run: |
           deno check supabase/functions/invite-branch-staff/index.ts
           deno check supabase/functions/create-platform-business/index.ts
+      - name: Assert invitation endpoints remain fail-closed
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          branch = Path("supabase/functions/invite-branch-staff/index.ts").read_text(encoding="utf-8")
+          owner = Path("supabase/functions/create-platform-business/index.ts").read_text(encoding="utf-8")
+
+          forbidden_branch = ["inviteUserByEmail", "createUser(", '.from("branch_members").upsert', "service_role"]
+          forbidden_owner = ["inviteUserByEmail", "createUser(", "wafy_platform_create_business", '.from("business_members").insert']
+          for item in forbidden_branch:
+              if item in branch:
+                  raise SystemExit(f"Branch invite endpoint is not fail-closed: found {item}")
+          for item in forbidden_owner:
+              if item in owner:
+                  raise SystemExit(f"Owner invite endpoint is not fail-closed: found {item}")
+          if "return json(503" not in branch or "return json(503" not in owner:
+              raise SystemExit("Both invitation endpoints must explicitly fail closed")
+          if 'rpc("is_platform_admin")' not in owner:
+              raise SystemExit("Owner endpoint must preserve the platform-admin authorization check")
+          print("Invitation endpoints fail-closed assertions passed")
+          PY
 
   sql-parse:
     runs-on: ubuntu-latest
