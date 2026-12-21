@@ -1,4 +1,5 @@
 name: WAFY invitation and migration checks
+# Validate the temporary fail-closed invitation endpoints as well.
 
 on:
   pull_request:
