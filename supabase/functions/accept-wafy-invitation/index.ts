@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
   if (authError || !user || !user.email) {
     return json(401, { error: "جلسة الدخول غير صالحة. سجّل الدخول بالحساب المدعو." }, origin);
   }
-  if (!user.email_confirmed_at && !user.confirmed_at) {
+  if (!user.email_confirmed_at) {
     return json(403, { error: "يجب تأكيد البريد الإلكتروني قبل قبول الدعوة." }, origin);
   }
 
