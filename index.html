@@ -193,7 +193,7 @@
 <div class="panel" style="margin-top:15px"><div class="panelhead"><h3>نظرة عامة على المنصة</h3><span class="muted">ملخص مباشر من قاعدة البيانات</span></div><div class="stats"><div class="stat"><div class="label">أنشطة مفعّلة</div><div class="num" id="overviewActiveBusinesses">—</div></div><div class="stat"><div class="label">أنشطة موقوفة</div><div class="num" id="overviewSuspendedBusinesses">—</div></div><div class="stat"><div class="label">مشاركات فعّالة</div><div class="num" id="overviewActiveMembers">—</div></div><div class="stat"><div class="label">تجارب مجانية</div><div class="num" id="overviewTrialSubscriptions">—</div></div></div></div>
 </section><section class="page" id="page-platform-notifications"><div class="welcome"><div><h1>مركز التنبيهات</h1><p>متابعة الحالات التي تحتاج إلى مراجعة أو إجراء داخل المنصة.</p></div><button class="secondary" id="refreshPlatformNotifications" type="button">↻ تحديث التنبيهات</button></div><div class="panel"><div class="panelhead"><h3>التنبيهات الحالية</h3><span class="muted" id="platformNotificationsUpdated">تعتمد على البيانات المتاحة من قاعدة البيانات</span></div><div id="platformNotificationList" class="activity"><div class="empty">جارٍ تحميل التنبيهات...</div></div></div><div class="note">يتم تحديث التنبيهات عند فتح المركز أو تحديث بيانات إدارة المنصة. لا تُرسل إشعارات فورية خارج التطبيق في هذه المرحلة.</div></section><section class="page" id="page-platform-businesses"><div class="welcome"><div><h1>إضافة نشاط جديد</h1><p>إضافة معمل أو صيدلية أو عيادة وربط حساب مالك النشاط.</p></div></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>إضافة نشاط تجاري جديد</h3></div>
 <div class="settingsgrid"><label class="field">اسم النشاط<input id="platformNewName" placeholder="اسم المعمل أو الصيدلية أو العيادة"></label><label class="field">نوع النشاط<input id="platformNewCategory" placeholder="معمل تحاليل / صيدلية / عيادة"></label><label class="field">رقم الهاتف<input id="platformNewPhone" inputmode="tel"></label><label class="field">البريد الإلكتروني<input id="platformNewEmail" type="email"></label><label class="field">العنوان<input id="platformNewAddress"></label><label class="field">البريد الإلكتروني لحساب المالك<input id="platformNewOwnerEmail" type="email" placeholder="owner@example.com" autocomplete="email"></label></div>
-<button class="primary" id="createPlatformBusiness">إرسال دعوة إنشاء النشاط</button><div class="muted" id="platformCreateStatus" style="margin-top:9px">سيُنشأ النشاط وتُمنح صلاحية المالك بعد قبول الدعوة والتحقق من البريد الإلكتروني.</div></div>
+<button class="primary" id="createPlatformBusiness">إرسال دعوة إنشاء النشاط</button><div class="muted" id="platformCreateStatus" style="margin-top:9px">سيُنشأ النشاط وتُمنح صلاحية المالك بعد قبول الدعوة والتحقق من البريد الإلكتروني.</div></div><div class="panel" style="margin-top:14px"><div class="panelhead"><h3>دعوات أصحاب الأنشطة المعلقة</h3><button class="secondary" type="button" id="refreshOwnerInvitations">تحديث</button></div><div class="muted" id="ownerInvitationsStatus">تظهر هنا الدعوات التي لم تُقبل بعد.</div><div class="tablewrap"><table class="data"><thead><tr><th>البريد الإلكتروني</th><th>تاريخ الدعوة</th><th>تنتهي في</th><th>الإجراء</th></tr></thead><tbody id="ownerInvitationsRows"><tr><td colspan="4" class="empty">اضغط تحديث.</td></tr></tbody></table></div></div>
 <div class="panel" id="platformBranchAdminPanel" style="margin-top:15px">
  <div class="panelhead"><h3>إدارة فروع الأنشطة</h3><span class="tag">Super Admin</span></div>
  <p class="muted">اختر نشاطًا لإدارة فروعه وتعيين مسؤولي الفروع والموظفين.</p>
@@ -338,7 +338,7 @@ function branchAdminMarkup(prefix){
  '<label class="field">الدور<select id="'+prefix+'BranchMemberRole"><option value="manager">مسؤول فرع</option><option value="staff">موظف</option></select></label></div>'+
  '<button class="primary" type="button" data-branch-action="invite" data-prefix="'+prefix+'">إرسال الدعوة وتعيين الصلاحية</button>'+
  '<div class="muted" id="'+prefix+'BranchMemberStatus" role="status" style="margin-top:9px">اختر الفرع وأدخل البريد الإلكتروني.</div>'+
- '<div class="tablewrap" style="margin-top:10px"><table class="data"><thead><tr><th>معرّف المستخدم</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'BranchMemberRows"></tbody></table></div></div>';
+ '<div class="tablewrap" style="margin-top:10px"><table class="data"><thead><tr><th>معرّف المستخدم</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'BranchMemberRows"></tbody></table></div></div>';+'<div class="panel" style="margin-top:14px"><div class="panelhead"><h4>الدعوات المعلقة لهذا الفرع</h4><button class="secondary" type="button" data-branch-action="pending-refresh" data-prefix="'+prefix+'">تحديث</button></div><div class="muted" id="'+prefix+'PendingInvitationsStatus">يمكن إلغاء الدعوة قبل قبولها.</div><div class="tablewrap"><table class="data"><thead><tr><th>البريد الإلكتروني</th><th>الدور</th><th>تاريخ الدعوة</th><th>تنتهي في</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'PendingInvitationsRows"><tr><td colspan="5" class="empty">اختر فرعًا لعرض الدعوات.</td></tr></tbody></table></div></div>'
 }
 async function loadBranchAdminPanel(businessId,prefix){
  const host=document.getElementById(prefix==='business'?'businessBranchAdminContent':'platformBranchAdminContent');
@@ -358,7 +358,38 @@ async function loadBranchAdminPanel(businessId,prefix){
   memberBranch.innerHTML=(branches||[]).filter(b=>b.is_active).map(b=>'<option value="'+safe(b.id)+'">'+safe(b.name)+'</option>').join('')||'<option value="">لا توجد فروع نشطة</option>';
   status.textContent='عدد الفروع: '+(branches||[]).length;
   await loadBranchAdminMembers(businessId,prefix,memberBranch.value);
+  await loadPendingBranchInvitations(businessId,prefix,memberBranch.value);
  }catch(err){status.textContent='تعذر تحميل الفروع: '+(err.message||err);}
+}
+async function loadPendingBranchInvitations(businessId,prefix,branchId){
+ const body=document.getElementById(prefix+'PendingInvitationsRows'),status=document.getElementById(prefix+'PendingInvitationsStatus');
+ if(!body||!status)return;
+ if(!branchId){body.innerHTML='<tr><td colspan="5" class="empty">اختر فرعًا.</td></tr>';return;}
+ status.textContent='جارٍ تحميل الدعوات...';
+ try{
+  const {data,error}=await supabaseClient.functions.invoke('manage-wafy-invitations',{body:{action:'list_branch',branch_id:branchId}});
+  if(error)throw error;if(!data?.success)throw new Error(data?.error||'تعذر تحميل الدعوات.');
+  body.innerHTML=(data.invitations||[]).length?data.invitations.map(inv=>'<tr><td dir="ltr">'+safe(inv.email)+'</td><td>'+(inv.role==='manager'?'مسؤول فرع':'موظف')+'</td><td>'+safe(new Date(inv.created_at).toLocaleString('ar-EG'))+'</td><td>'+safe(new Date(inv.expires_at).toLocaleString('ar-EG'))+'</td><td><button class="secondary" type="button" data-branch-action="pending-cancel" data-prefix="'+prefix+'" data-invitation-id="'+safe(inv.id)+'">إلغاء الدعوة</button></td></tr>').join(''):'<tr><td colspan="5" class="empty">لا توجد دعوات معلقة لهذا الفرع.</td></tr>';
+  status.textContent='عدد الدعوات المعلقة: '+(data.invitations||[]).length;
+ }catch(err){status.textContent='تعذر تحميل الدعوات: '+(err.message||err);body.innerHTML='<tr><td colspan="5" class="empty">تعذر تحميل الدعوات.</td></tr>';}
+}
+async function loadPendingOwnerInvitations(){
+ const body=document.getElementById('ownerInvitationsRows'),status=document.getElementById('ownerInvitationsStatus');
+ if(!body||!status||currentRole!=='super_admin')return;
+ status.textContent='جارٍ تحميل الدعوات...';
+ try{
+  const {data,error}=await supabaseClient.functions.invoke('manage-wafy-invitations',{body:{action:'list_owner'}});
+  if(error)throw error;if(!data?.success)throw new Error(data?.error||'تعذر تحميل الدعوات.');
+  body.innerHTML=(data.invitations||[]).length?data.invitations.map(inv=>'<tr><td dir="ltr">'+safe(inv.email)+'</td><td>'+safe(new Date(inv.created_at).toLocaleString('ar-EG'))+'</td><td>'+safe(new Date(inv.expires_at).toLocaleString('ar-EG'))+'</td><td><button class="secondary" type="button" data-owner-invitation-cancel="'+safe(inv.id)+'">إلغاء الدعوة</button></td></tr>').join(''):'<tr><td colspan="4" class="empty">لا توجد دعوات معلقة.</td></tr>';
+  status.textContent='عدد الدعوات المعلقة: '+(data.invitations||[]).length;
+ }catch(err){status.textContent='تعذر تحميل الدعوات: '+(err.message||err);}
+}
+async function revokePendingInvitation(invitationId,statusElement,refresh){
+ if(!invitationId||!confirm('هل تريد إلغاء هذه الدعوة؟ لن يمكن استخدام رابطها بعد الإلغاء.'))return;
+ const {data,error}=await supabaseClient.functions.invoke('manage-wafy-invitations',{body:{action:'revoke',invitation_id:invitationId}});
+ if(error)throw error;if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم إلغاء الدعوة.');
+ if(statusElement)statusElement.textContent='تم إلغاء الدعوة.';
+ await refresh();
 }
 async function loadBranchAdminMembers(businessId,prefix,branchId){
  const body=document.getElementById(prefix+'BranchMemberRows');if(!body)return;
@@ -392,6 +423,13 @@ async function handleBranchAdminAction(button){
    const {error}=await supabaseClient.from('branches').update({is_active:button.dataset.active==='true'}).eq('id',button.dataset.branchId).eq('business_id',businessId);
    if(error)throw error;
    await loadBranchAdminPanel(businessId,prefix);return;
+  }
+  if(action==='pending-refresh'){
+   const branchId=document.getElementById(prefix+'BranchMemberBranch').value;
+   await loadPendingBranchInvitations(businessId,prefix,branchId);return;
+  }
+  if(action==='pending-cancel'){
+   await revokePendingInvitation(button.dataset.invitationId,status,()=>loadPendingBranchInvitations(businessId,prefix,document.getElementById(prefix+'BranchMemberBranch').value));return;
   }
   if(action==='invite'){
    const branchId=document.getElementById(prefix+'BranchMemberBranch').value;
@@ -762,15 +800,23 @@ document.addEventListener('click',async e=>{
  finally{button.disabled=false;}
 });
 document.getElementById('platformBranchBusinessSelect')?.addEventListener('change',e=>loadBranchAdminPanel(e.target.value,'platform'));
+document.getElementById('refreshOwnerInvitations')?.addEventListener('click',loadPendingOwnerInvitations);
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('[data-owner-invitation-cancel]');if(!button)return;
+ button.disabled=true;
+ try{await revokePendingInvitation(button.dataset.ownerInvitationCancel,document.getElementById('ownerInvitationsStatus'),loadPendingOwnerInvitations);}
+ catch(err){document.getElementById('ownerInvitationsStatus').textContent='تعذر إلغاء الدعوة: '+(err.message||err);}
+ finally{button.disabled=false;}
+});
 document.addEventListener('click',e=>{
  const button=e.target.closest('[data-branch-action]');
  if(button)handleBranchAdminAction(button);
 });
 document.getElementById('businessBranchAdminPanel')?.addEventListener('change',e=>{
- if(e.target.id==='businessBranchMemberBranch')loadBranchAdminMembers(cloudBusinessId,'business',e.target.value);
+ if(e.target.id==='businessBranchMemberBranch'){loadBranchAdminMembers(cloudBusinessId,'business',e.target.value);loadPendingBranchInvitations(cloudBusinessId,'business',e.target.value);}
 });
 document.getElementById('platformBranchAdminContent')?.addEventListener('change',e=>{
- if(e.target.id==='platformBranchMemberBranch')loadBranchAdminMembers(document.getElementById('platformBranchBusinessSelect').value,'platform',e.target.value);
+ if(e.target.id==='platformBranchMemberBranch'){const id=document.getElementById('platformBranchBusinessSelect').value;loadBranchAdminMembers(id,'platform',e.target.value);loadPendingBranchInvitations(id,'platform',e.target.value);}
 });
 document.getElementById('branchCustomerSelector').addEventListener('change',renderBranchCustomerBalance);
 document.getElementById('branchCustomerForm').addEventListener('submit',async e=>{
