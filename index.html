@@ -244,7 +244,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_kAmJEdrkHA84PXZ2on1O0A_Iaf7JvA8';
 let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':(localStorage.getItem('wafy_staff_login_mode')==='branch_staff'?'branch_staff':'super_admin');
 const authGate=document.getElementById('authGate');
 let landingLoginRequested=false;
-let branchInviteCompletionInProgress=false,wafyPreferredBusinessId=null;
+let branchInviteCompletionInProgress=false,wafyPreferredBusinessId=sessionStorage.getItem('wafy_preferred_business_id')||null,wafyPreferredBranchId=sessionStorage.getItem('wafy_preferred_branch_id')||null;
 const authError=document.getElementById('authError');
 function showAuthError(message){authError.textContent=message;authError.style.display='block'}
 function setAuthStatus(message,type=''){const el=document.getElementById('authCloudStatus');if(!el)return;el.textContent=message;el.className='auth-cloud-status'+(type?' '+type:'')}
@@ -487,7 +487,8 @@ async function acceptWafyInvitation(session){
   throw new Error(data?.error||'لم يؤكد الخادم قبول الدعوة.');
  clearWafyInvitationFromUrl();
  const mode=data.invitation_type==='business_owner'?'business_owner':'branch_staff';
- if(mode==='business_owner'&&data.business_id)wafyPreferredBusinessId=data.business_id;
+ if(mode==='business_owner'&&data.business_id){wafyPreferredBusinessId=data.business_id;sessionStorage.setItem('wafy_preferred_business_id',data.business_id);}
+ if(mode==='branch_staff'&&data.branch_id){wafyPreferredBranchId=data.branch_id;sessionStorage.setItem('wafy_preferred_branch_id',data.branch_id);}
  staffLoginMode=mode;localStorage.setItem('wafy_staff_login_mode',mode);
  return mode;
 }
@@ -515,6 +516,8 @@ async function loadBranchStaffPortal(){
  if(!available.length)throw new Error('لا توجد فروع نشطة متاحة لهذا الحساب.');
  const selector=document.getElementById('branchStaffSelector');
  selector.innerHTML=available.map((x,i)=>'<option value="'+safe(x.branch_id)+'">'+safe(x.branch.name)+' · '+(x.role==='manager'?'مسؤول فرع':'موظف')+'</option>').join('');
+ if(wafyPreferredBranchId&&available.some(x=>x.branch_id===wafyPreferredBranchId))selector.value=wafyPreferredBranchId;
+ wafyPreferredBranchId=null;sessionStorage.removeItem('wafy_preferred_branch_id');
  const renderSelected=()=>{
   const selected=available.find(x=>x.branch_id===selector.value)||available[0];
   document.getElementById('branchStaffBranchName').textContent=selected.branch.name;
@@ -627,7 +630,7 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  }
  const membership=await supabaseClient.rpc('wafy_my_business');
  if(requestedMode==='business_owner'&&!membership.error&&membership.data?.length){
-  currentRole='business_owner';const preferredOwnerMembership=wafyPreferredBusinessId?(membership.data||[]).find(x=>x.business_id===wafyPreferredBusinessId):null;cloudBusinessId=preferredOwnerMembership?.business_id||membership.data[0].business_id;wafyPreferredBusinessId=null;authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';app.classList.remove('platform-admin-mode');document.querySelector('.mobile-nav').classList.remove('platform-admin-mode');
+  currentRole='business_owner';const preferredOwnerMembership=wafyPreferredBusinessId?(membership.data||[]).find(x=>x.business_id===wafyPreferredBusinessId):null;cloudBusinessId=preferredOwnerMembership?.business_id||membership.data[0].business_id;wafyPreferredBusinessId=null;sessionStorage.removeItem('wafy_preferred_business_id');authGate.style.display='none';document.getElementById('customerPortal').style.display='none';app.style.display='';app.classList.remove('platform-admin-mode');document.querySelector('.mobile-nav').classList.remove('platform-admin-mode');
   document.querySelectorAll('[data-page="admins"]').forEach(x=>x.style.display='none');
   const businessResult=await supabaseClient.from('businesses').select('name').eq('id',cloudBusinessId).maybeSingle();const businessDisplayName=businessResult.data?.name||state.business||'إدارة المعمل';state.business=businessDisplayName;document.querySelectorAll('[data-page="dashboard"]').forEach(x=>{x.innerHTML=x.closest('.mobile-nav')?'<span>⌂</span><span>الرئيسية</span>':safe(businessDisplayName)});$('topTitle').textContent=businessDisplayName;document.querySelector('#page-dashboard .welcome h1').textContent=businessDisplayName;document.querySelector('.topbar .sub').textContent='إدارة برنامج الولاء لنشاطك';document.querySelector('#page-dashboard .welcome p').textContent='إدارة العملاء والنقاط والمكافآت الخاصة بنشاطك.';
   await addLogoutButton();if(typeof initCloudData==='function')initCloudData();setTimeout(()=>loadBranchAdminPanel(cloudBusinessId,'business'),250);return;
