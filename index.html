@@ -1444,7 +1444,7 @@ async function createPlatformBusiness(){
  if(!name||!ownerEmail){alert('أدخل اسم النشاط والبريد الإلكتروني لحساب المالك.');return}
  if(phone&&!/^\d{11}$/.test(phone)){alert('رقم الهاتف غير صالح. يجب إدخال 11 رقمًا بالضبط.');$('platformNewPhone').focus();return}
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)){alert('البريد الإلكتروني لحساب المالك غير صحيح.');return}
- const btn=$('createPlatformBusiness');btn.disabled=true;btn.textContent='جارٍ إنشاء النشاط وتجهيز دعوة المالك...';
+ const btn=$('createPlatformBusiness');btn.disabled=true;btn.textContent='جارٍ تجهيز دعوة المالك...';
  try{
   const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{name,category,phone,email,address,owner_email:ownerEmail}});
   if(error)throw error;
@@ -1456,7 +1456,7 @@ async function createPlatformBusiness(){
    $('platformCreateStatus').textContent=data.message||'تم إرسال رسالة التحقق. سيُنشأ النشاط بعد قبول صاحب الحساب للدعوة.';
   }
   alert(data.message||'تم إصدار الدعوة. لن يُنشأ النشاط إلا بعد قبولها.');
- }catch(e){$('platformCreateStatus').textContent='تعذر الإنشاء: '+(e.message||e);alert('تعذر إنشاء النشاط: '+(e.message||e));}
+ }catch(e){$('platformCreateStatus').textContent='تعذر إصدار الدعوة: '+(e.message||e);alert('تعذر إصدار الدعوة: '+(e.message||e));}
  finally{btn.disabled=false;btn.textContent='إرسال دعوة إنشاء النشاط';}
 }
 function openModal(id){$(id).classList.add('show')}function closeModal(id){$(id).classList.remove('show')}
