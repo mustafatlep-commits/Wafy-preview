@@ -120,54 +120,48 @@ Deno.serve(async (req: Request) => {
     let invitationSent = false;
     let needsInvitation = !targetUser?.confirmed;
 
-    // Replace only orphaned pending accounts created by the old WAFY flow.
-    // Never delete a pending user who is already linked to a business.
+    // Never delete a pending Auth account to recover an invitation. Only
+    // resend for an account created by the WAFY owner-invitation flow, and
+    // fail closed if it already has WAFY references that require reconciliation.
+    let resendExistingPendingInvite = false;
     if (targetUser && !targetUser.confirmed) {
       if (targetUser.userMetadata?.wafy_invitation !== "business_owner") {
         return json(409, {
-          error: "البريد مرتبط بحساب غير مؤكد موجود بالفعل. يجب معالجة دعوته السابقة قبل إنشاء نشاط جديد.",
+          error: "البريد مرتبط بحساب غير مؤكد موجود بالفعل. لا يمكن استخدامه كحساب صاحب نشاط قبل معالجة دعوته السابقة.",
           invitation_sent: false,
         }, origin);
       }
-      const [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows] = await Promise.all([
+      const [businessMemberships, branchMemberships, platformAdmin] = await Promise.all([
         adminClient.from("business_members").select("id").eq("user_id", targetUser.id).limit(1),
         adminClient.from("branch_members").select("id").eq("user_id", targetUser.id).limit(1),
         adminClient.from("platform_admins").select("user_id").eq("user_id", targetUser.id).limit(1),
-        adminClient.from("audit_logs").select("id").eq("user_id", targetUser.id).limit(1),
-        adminClient.from("point_transactions").select("id").eq("created_by", targetUser.id).limit(1),
-        adminClient.from("reward_redemptions").select("id").eq("created_by", targetUser.id).limit(1),
       ]);
-      const referenceChecks = [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows];
-      if (referenceChecks.some((result) => result.error)) {
+      if (businessMemberships.error || branchMemberships.error || platformAdmin.error) {
         return json(500, { error: "تعذر التحقق بأمان من ارتباطات حساب صاحب النشاط." }, origin);
       }
-      if (referenceChecks.some((result) => result.data?.length)) {
+      if (businessMemberships.data?.length || branchMemberships.data?.length || platformAdmin.data?.length) {
         return json(409, {
-          error: "هذا الحساب المعلق مرتبط بالفعل ببيانات في WAFY. لن يتم حذفه؛ يجب معالجة الدعوة السابقة أولاً.",
+          error: "هذا الحساب المعلق مرتبط بالفعل بعضوية في WAFY. لن يتم إنشاء نشاط مكرر أو تغيير الحساب تلقائيًا.",
           invitation_sent: false,
         }, origin);
       }
-      const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetUser.id);
-      if (deleteError) {
-        return json(409, { error: "تعذر استبدال دعوة WAFY غير المكتملة بأمان." }, origin);
-      }
-      targetUser = null;
+      resendExistingPendingInvite = true;
     }
 
-    if (!targetUser) {
-      const redirectTo = new URL(APP_URL);
-      redirectTo.searchParams.set("wafy_flow", "business_owner_invite");
+    const ownerInviteUrl = new URL(APP_URL);
+    ownerInviteUrl.searchParams.set("wafy_flow", "business_owner_invite");
+    if (!targetUser || resendExistingPendingInvite) {
       const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
         data: { wafy_invitation: "business_owner" },
-        redirectTo: redirectTo.toString(),
+        redirectTo: ownerInviteUrl.toString(),
       });
       if (inviteError || !invited.user) {
         return json(409, {
-          error: "تعذر إرسال دعوة صاحب النشاط عبر Supabase Auth. لم يتم إنشاء النشاط.",
+          error: "تعذر إرسال دعوة صاحب النشاط عبر Supabase Auth. لم يتم إنشاء النشاط أو تعديل عضويته.",
           invitation_sent: false,
         }, origin);
       }
-      targetUser = { id: invited.user.id, confirmed: false };
+      if (!targetUser) targetUser = { id: invited.user.id, confirmed: false };
       invitationSent = true;
       needsInvitation = true;
     }
@@ -194,7 +188,7 @@ Deno.serve(async (req: Request) => {
 
     // Invitation was sent through the Auth Admin API before creating the
     // business. If the database call fails, retain the invited account; a retry
-    // can safely detect and replace an unlinked WAFY pending invitation.
+    // can safely resend the invitation to the same unlinked WAFY pending account.
     return json(200, {
       success: true,
       business_id: created.business_id,
