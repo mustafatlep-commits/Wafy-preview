@@ -456,7 +456,7 @@ function isExpiredBranchInviteLink(){
 }
 function clearWafyInvitationFromUrl(){
  const url=new URL(window.location.href);
- ['wafy_flow','wafy_invitation_id','wafy_invitation_token','wafy_invitation_kind','wafy_set_password'].forEach(key=>url.searchParams.delete(key));
+ ['wafy_flow','wafy_invitation_id','wafy_invitation_token','wafy_invitation_kind'].forEach(key=>url.searchParams.delete(key));
  url.hash='';
  window.history.replaceState({},document.title,url.pathname+url.search);
 }
