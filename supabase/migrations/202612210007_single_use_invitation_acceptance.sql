@@ -141,6 +141,15 @@ BEGIN
     RAISE EXCEPTION 'هذا الرابط مخصص لبريد إلكتروني آخر';
   END IF;
   IF v_invitation.accepted_at IS NOT NULL THEN
+    IF v_invitation.accepted_by = p_user_id THEN
+      RETURN pg_catalog.jsonb_build_object(
+        'success', true,
+        'invitation_type', v_invitation.invitation_type,
+        'business_id', v_invitation.business_id,
+        'branch_id', v_invitation.branch_id,
+        'replayed', true
+      );
+    END IF;
     RAISE EXCEPTION 'تم استخدام هذه الدعوة من قبل';
   END IF;
   IF v_invitation.revoked_at IS NOT NULL THEN
@@ -218,6 +227,32 @@ BEGIN
         AND bm.user_id = p_user_id
     ) THEN
       RAISE EXCEPTION 'هذا الحساب لديه عضوية عامة في النشاط ولا يمكن إضافته كموظف فرع';
+    END IF;
+
+    IF v_invitation.role = 'staff'
+       AND EXISTS (
+         SELECT 1
+         FROM public.branch_members existing_target
+         WHERE existing_target.business_id = v_invitation.business_id
+           AND existing_target.branch_id = v_invitation.branch_id
+           AND existing_target.user_id = p_user_id
+           AND existing_target.role = 'manager'
+           AND existing_target.is_active = false
+       )
+       AND NOT (
+         EXISTS (
+           SELECT 1 FROM public.platform_admins pa
+           WHERE pa.user_id = v_invitation.invited_by
+         )
+         OR EXISTS (
+           SELECT 1 FROM public.business_members bm
+           WHERE bm.business_id = v_invitation.business_id
+             AND bm.user_id = v_invitation.invited_by
+             AND bm.is_active = true
+             AND bm.role IN ('owner', 'admin')
+         )
+       ) THEN
+      RAISE EXCEPTION 'مسؤول الفرع لا يستطيع تغيير دور مسؤول فرع سابق';
     END IF;
 
     INSERT INTO public.branch_members AS existing_member
