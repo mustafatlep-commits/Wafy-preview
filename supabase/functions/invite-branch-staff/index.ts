@@ -218,16 +218,21 @@ Deno.serve(async (req: Request) => {
           invitation_sent: false,
         }, origin);
       }
-      const [allBusinessMemberships, allBranchMemberships] = await Promise.all([
+      const [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows] = await Promise.all([
         adminClient.from("business_members").select("id").eq("user_id", targetUser.id).limit(1),
         adminClient.from("branch_members").select("id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("platform_admins").select("user_id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("audit_logs").select("id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("point_transactions").select("id").eq("created_by", targetUser.id).limit(1),
+        adminClient.from("reward_redemptions").select("id").eq("created_by", targetUser.id).limit(1),
       ]);
-      if (allBusinessMemberships.error || allBranchMemberships.error) {
-        return json(500, { error: "Could not safely inspect the pending account's memberships" }, origin);
+      const referenceChecks = [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows];
+      if (referenceChecks.some((result) => result.error)) {
+        return json(500, { error: "Could not safely inspect all known WAFY references for the pending account" }, origin);
       }
-      if (allBusinessMemberships.data?.length || allBranchMemberships.data?.length) {
+      if (referenceChecks.some((result) => result.data?.length)) {
         return json(409, {
-          error: "This account already has a WAFY membership and a pending invitation. Do not recreate it; resolve or resend its existing invitation first.",
+          error: "This pending account is already referenced by WAFY data. It will not be deleted; resolve its existing invitation safely first.",
           invitation_sent: false,
         }, origin);
       }
