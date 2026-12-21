@@ -367,7 +367,16 @@ async function loadBranchAdminPanel(businessId,prefix){
    .eq('business_id',businessId).order('created_at',{ascending:true});
   if(error)throw error;
   if(prefix==='business')await loadBusinessBranchContext(businessId);
-  const subResult=await supabaseClient.from('subscriptions').select('plan_id,status').eq('business_id',businessId).in('status',['active','trial']).order('created_at',{ascending:false}).limit(1).maybeSingle();\n  if(subResult.error)throw subResult.error;\n  let branchLimit=1,planLabel='الباقة الأساسية';\n  if(subResult.data?.plan_id){const planResult=await supabaseClient.from('plans').select('name,max_branches').eq('id',subResult.data.plan_id).maybeSingle();if(planResult.error)throw planResult.error;if(planResult.data){branchLimit=Number(planResult.data.max_branches||1);planLabel=planResult.data.name||planLabel;}}\n  const activeBranchCount=(branches||[]).filter(b=>b.is_active).length;\n  const limitStatus=document.getElementById(prefix+'BranchLimitStatus');\n  if(limitStatus)limitStatus.textContent='الباقة الحالية: '+planLabel+' · الفروع النشطة: '+activeBranchCount+' من '+branchLimit;\n  const createButton=host.querySelector('[data-branch-action="create"]');\n  if(createButton)createButton.disabled=activeBranchCount>=branchLimit;\n  const branchRows=document.getElementById(prefix+'BranchRows');
+  const subResult=await supabaseClient.from('subscriptions').select('plan_id,status').eq('business_id',businessId).in('status',['active','trial']).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(subResult.error)throw subResult.error;
+  let branchLimit=1,planLabel='الباقة الأساسية';
+  if(subResult.data?.plan_id){const planResult=await supabaseClient.from('plans').select('name,max_branches').eq('id',subResult.data.plan_id).maybeSingle();if(planResult.error)throw planResult.error;if(planResult.data){branchLimit=Number(planResult.data.max_branches||1);planLabel=planResult.data.name||planLabel;}}
+  const activeBranchCount=(branches||[]).filter(b=>b.is_active).length;
+  const limitStatus=document.getElementById(prefix+'BranchLimitStatus');
+  if(limitStatus)limitStatus.textContent='الباقة الحالية: '+planLabel+' · الفروع النشطة: '+activeBranchCount+' من '+branchLimit;
+  const createButton=host.querySelector('[data-branch-action="create"]');
+  if(createButton)createButton.disabled=activeBranchCount>=branchLimit;
+  const branchRows=document.getElementById(prefix+'BranchRows');
   branchRows.innerHTML=(branches||[]).length?branches.map(b=>'<tr><td><b>'+safe(b.name)+'</b></td><td>'+safe(b.address||'—')+'</td><td>'+(b.is_active?'نشط':'موقوف')+'</td><td><button class="secondary" type="button" data-branch-action="toggle" data-prefix="'+prefix+'" data-branch-id="'+safe(b.id)+'" data-active="'+String(!b.is_active)+'">'+(b.is_active?'إيقاف':'تفعيل')+'</button></td></tr>').join(''):'<tr><td colspan="4" class="empty">لا توجد فروع مضافة لهذا النشاط.</td></tr>';
   const memberBranch=document.getElementById(prefix+'BranchMemberBranch');
   memberBranch.innerHTML=(branches||[]).filter(b=>b.is_active).map(b=>'<option value="'+safe(b.id)+'">'+safe(b.name)+'</option>').join('')||'<option value="">لا توجد فروع نشطة</option>';
@@ -1342,9 +1351,18 @@ async function loadPlatformData(){
  $('platformTrialAlerts').textContent=trialAlerts.length?trialAlerts.map(x=>x.remaining<=0?'انتهت تجربة '+x.business+'. يلزم التواصل مع صاحب النشاط لتجديد الاشتراك.':'تنبيه: تنتهي تجربة '+x.business+' خلال '+(x.remaining<60*60*1000?'أقل من ساعة':Math.ceil(x.remaining/(60*60*1000))+' ساعة')+'.').join(' | '):'لا توجد تجارب مجانية تنتهي خلال الـ 24 ساعة القادمة.';
  platformSubscriptionRowsData=subs.map(x=>({...x,business:byId.get(x.business_id)||{}}));renderPlatformSubscriptions();
 }
-let platformSubscriptionRowsData=[];\nlet platformPlansData=[];
+let platformSubscriptionRowsData=[];
+let platformPlansData=[];
 const platformSubscriptionStatusLabels={active:'نشط',trial:'تجريبي',suspended:'موقوف',expired:'منتهي',cancelled:'ملغي',canceled:'ملغي'};
-async function updatePlatformSubscriptionPlan(subscriptionId,planId){\n if(currentRole!=='super_admin'||!supabaseClient)return;\n const plan=platformPlansData.find(p=>p.id===planId);if(!plan)return;\n const current=platformSubscriptionRowsData.find(x=>x.id===subscriptionId);if(!current||current.plan_id===planId)return;\n if(!confirm('سيتم تغيير باقة '+(current.business?.name||'النشاط')+' إلى '+plan.name+' ('+plan.max_branches+' فروع) بسعر '+plan.price+' جنيه شهريًا. هل تريد المتابعة؟')){renderPlatformSubscriptions();return;}\n try{const {error}=await supabaseClient.from('subscriptions').update({plan_id:planId}).eq('id',subscriptionId);if(error)throw error;await logPlatformAction('subscription.plan_changed',{previous_plan_id:current.plan_id,new_plan_id:planId,new_plan_name:plan.name,max_branches:plan.max_branches,price:plan.price},current.business_id);await loadPlatformData();alert('تم تحديث الباقة وحد الفروع.');}\n catch(err){alert('تعذر تغيير الباقة: '+(err.message||err));renderPlatformSubscriptions();}\n}\nfunction renderPlatformSubscriptions(){
+async function updatePlatformSubscriptionPlan(subscriptionId,planId){
+ if(currentRole!=='super_admin'||!supabaseClient)return;
+ const plan=platformPlansData.find(p=>p.id===planId);if(!plan)return;
+ const current=platformSubscriptionRowsData.find(x=>x.id===subscriptionId);if(!current||current.plan_id===planId)return;
+ if(!confirm('سيتم تغيير باقة '+(current.business?.name||'النشاط')+' إلى '+plan.name+' ('+plan.max_branches+' فروع) بسعر '+plan.price+' جنيه شهريًا. هل تريد المتابعة؟')){renderPlatformSubscriptions();return;}
+ try{const {error}=await supabaseClient.from('subscriptions').update({plan_id:planId}).eq('id',subscriptionId);if(error)throw error;await logPlatformAction('subscription.plan_changed',{previous_plan_id:current.plan_id,new_plan_id:planId,new_plan_name:plan.name,max_branches:plan.max_branches,price:plan.price},current.business_id);await loadPlatformData();alert('تم تحديث الباقة وحد الفروع.');}
+ catch(err){alert('تعذر تغيير الباقة: '+(err.message||err));renderPlatformSubscriptions();}
+}
+function renderPlatformSubscriptions(){
  const body=$('platformSubscriptionRows');if(!body)return;
  const query=($('platformSubscriptionSearch')?.value||'').trim().toLocaleLowerCase('ar');
  const status=$('platformSubscriptionStatusFilter')?.value||'';
