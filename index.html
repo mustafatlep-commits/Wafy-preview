@@ -462,7 +462,7 @@ function showBranchInviteSetup(){
 }
 async function showPendingBranchInvitations(){
  const {data,error}=await supabaseClient.rpc('wafy_list_my_branch_invitations');
- if(error)throw error;
+ if(error){console.warn('Branch invitation inbox is not available yet:',error.message||error);return false;}
  const invitations=Array.isArray(data)?data:[];
  if(!invitations.length)return false;
  const root=document.getElementById('branchPendingInvitations');
