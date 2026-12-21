@@ -329,11 +329,18 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (assignmentError || !assignedMembership) {
+      if (invitationSent) {
+        return json(200, {
+          success: false,
+          assignment_ready: false,
+          invitation_sent: true,
+          warning: "تم قبول إرسال الدعوة عبر Supabase، لكن لم يكتمل ربط الموظف بالفرع. احتفظ بالبريد وأعد المحاولة بعد معالجة الخطأ؛ لم نحذف حسابه.",
+          error: assignmentError?.message || "Branch membership assignment was not confirmed",
+        }, origin);
+      }
       return json(409, {
-        error: invitationSent
-          ? "The invitation email was accepted by Auth, but the account could not yet be assigned to this branch. Keep the pending account and retry after resolving the database error."
-          : "The account could not be assigned to this branch.",
-        invitation_sent: invitationSent,
+        error: "The account could not be assigned to this branch.",
+        invitation_sent: false,
       }, origin);
     }
     const rpcData = {
