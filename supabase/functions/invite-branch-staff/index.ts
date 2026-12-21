@@ -189,6 +189,7 @@ Deno.serve(async (req: Request) => {
     const inviteUrl = new URL(appUrl);
     inviteUrl.searchParams.set("wafy_invitation_id", invitationId);
     inviteUrl.searchParams.set("wafy_invitation_token", token);
+    inviteUrl.searchParams.set("wafy_invitation_kind", "branch_staff");
 
     if (targetUser?.emailConfirmed) {
       return json(200, {
