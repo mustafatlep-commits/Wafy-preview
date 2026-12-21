@@ -630,7 +630,9 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
   await addLogoutButton();if(typeof initCloudData==='function')initCloudData();setTimeout(()=>loadBranchAdminPanel(cloudBusinessId,'business'),250);return;
  }
  if(requestedMode==='business_owner'){
-  await supabaseClient.auth.signOut();currentRole=null;authGate.style.display='grid';app.style.display='';showAuthError('هذا الحساب لا يملك صلاحية صاحب المعمل أو لا توجد له مشاركة نشطة.');return;
+  currentRole=null;authGate.style.display='grid';app.style.display='none';
+  showAuthError(wafyPreferredBusinessId?'تم قبول الدعوة، لكن لم تظهر عضوية النشاط بعد. أعد المحاولة أو راجع صلاحيات قاعدة البيانات.':'هذا الحساب لا يملك صلاحية صاحب النشاط أو لا توجد له مشاركة نشطة.');
+  return;
  }
  if(requestedMode==='super_admin'&&normalizedRole!=='super_admin'&&normalizedRole!=='super admin'){
   await supabaseClient.auth.signOut();currentRole=null;authGate.style.display='grid';app.style.display='';showAuthError('هذا الحساب ليس لديه صلاحية إدارة المنصة. اختر دخول إدارة المعمل إذا كنت صاحب نشاط.');return;
