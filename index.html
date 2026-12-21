@@ -398,7 +398,12 @@ async function handleBranchAdminAction(button){
    const role=document.getElementById(prefix+'BranchMemberRole').value;
    if(!branchId||!email)throw new Error('اختر فرعًا واكتب البريد الإلكتروني.');
    const {data,error}=await supabaseClient.functions.invoke('invite-branch-staff',{body:{branch_id:branchId,email,role}});
-   if(error)throw error;if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم تعيين الموظف.');
+   if(error)throw error;
+   if(data?.invitation_sent&&data?.assignment_ready===false){
+    status.textContent=data.warning||'تم قبول إرسال الدعوة، لكن لم يكتمل ربط الموظف. احتفظ بالبريد وأعد المحاولة بعد معالجة الخطأ.';
+    return;
+   }
+   if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم تعيين الموظف.');
    status.textContent=data.invitation_sent==='unknown'
     ?(data.warning||'تم تعيين الموظف، لكن لم يتأكد إرسال البريد.')
     :data.invitation_sent?'تم إرسال الدعوة وتعيين الدور.':'تم تنفيذ التعيين.';
@@ -721,6 +726,10 @@ document.getElementById('branchStaffInviteForm').addEventListener('submit',async
    body:{branch_id:selectedBranch,email,role:'staff'}
   });
   if(error)throw error;
+  if(data?.invitation_sent&&data?.assignment_ready===false){
+   result.textContent=data.warning||'تم قبول إرسال الدعوة، لكن لم يكتمل ربط الموظف. احتفظ بالبريد وأعد المحاولة بعد معالجة الخطأ.';
+   return;
+  }
   if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم إرسال الدعوة.');
   result.textContent=data.invitation_sent==='unknown'
    ?(data.warning||'تم تعيين الموظف للفرع، لكن لم يتأكد إرسال رسالة الدعوة.')
@@ -1312,6 +1321,11 @@ async function createPlatformBusiness(){
  try{
   const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{name,category,phone,email,address,owner_email:ownerEmail}});
   if(error)throw error;
+  if(data?.invitation_sent&&data?.business_created===false){
+   $('platformCreateStatus').textContent=data.warning||'تم قبول إرسال دعوة المالك، لكن لم يكتمل إنشاء النشاط. احتفظ بالبريد وأعد المحاولة بعد معالجة الخطأ.';
+   alert($('platformCreateStatus').textContent);
+   return;
+  }
   if(!data?.success||!data?.business_id)throw new Error(data?.error||'لم يؤكد الخادم إنشاء النشاط وربط صاحبه.');
   await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},data.business_id);
   ['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');
