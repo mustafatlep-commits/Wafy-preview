@@ -273,7 +273,6 @@ Deno.serve(async (req: Request) => {
       return json(500, { error: "Could not verify the invited account's business access" }, origin);
     }
     if (existingBusinessMembership) {
-      await cleanupCreatedPendingUser();
       return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff" }, origin);
     }
 
@@ -314,8 +313,7 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Branch managers cannot modify another branch manager" }, origin);
     }
 
-    // First commit the exact branch assignment. Only after it succeeds do we
-    // ask Supabase Auth to send the invitation email.
+    // Supabase Auth invitation has already been sent for newly invited users.
     // Create/update the assignment only after the caller, target account,
     // business boundary, role, and invitation eligibility have been verified.
     // Use the server-side service-role client so the browser-callable membership
@@ -335,8 +333,10 @@ Deno.serve(async (req: Request) => {
     if (assignmentError || !assignedMembership) {
       await cleanupCreatedPendingUser();
       return json(409, {
-        error: "The account could not be assigned to this branch. No invitation email was sent.",
-        invitation_sent: false,
+        error: invitationSent
+          ? "The invitation email was accepted by Auth, but the account could not yet be assigned to this branch. Keep the pending account and retry after resolving the database error."
+          : "The account could not be assigned to this branch.",
+        invitation_sent: invitationSent,
       }, origin);
     }
     const rpcData = {
