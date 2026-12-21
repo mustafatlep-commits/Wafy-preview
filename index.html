@@ -54,6 +54,25 @@
 /* Customer management page: clearer controls and responsive customer cards. */
 .customer-toolbar{display:grid;gap:12px;margin-bottom:14px}.customer-search{width:100%;min-width:0}.customer-filters{display:grid;grid-template-columns:minmax(180px,1fr) auto;gap:9px;align-items:center}.customer-filters .search{width:100%;min-width:0}.customer-list-meta{display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}.customer-table{min-width:720px}.customer-identity{display:grid;gap:4px}.customer-card-id,.customer-identity small{font-size:11px;color:var(--muted)}.customer-points{color:var(--blue);font-size:14px}.customer-actions{display:flex;flex-wrap:wrap;gap:6px}.customer-actions button,.customer-actions-cell>button{padding:7px 9px;font-size:11px;white-space:nowrap}.customer-actions [data-give-reward]{font-weight:700}
 @media(max-width:850px){.customer-table{min-width:0;border-collapse:separate;border-spacing:0 11px}.customer-table thead{display:none}.customer-table tbody{display:grid;gap:11px}.customer-table .customer-row{display:grid;grid-template-columns:1fr 1fr;gap:0;background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 3px 12px #073b6708}.customer-table .customer-row td{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-bottom:1px solid #edf2f6;font-size:12px;min-width:0}.customer-table .customer-row td:before{content:attr(data-label);font-size:10px;color:var(--muted);font-weight:600;flex:0 0 auto}.customer-table .customer-row td:first-child{grid-column:1/-1;background:#f8fbfd}.customer-table .customer-row td:last-child{grid-column:1/-1;display:block;border-bottom:0}.customer-table .customer-row td:last-child:before{display:block;margin-bottom:9px}.customer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.customer-actions button{width:100%;min-height:37px}.customer-actions [data-give-reward]{grid-column:1/-1}.customer-list-panel{padding:13px}.customer-filters{grid-template-columns:1fr}.customer-list-meta{margin-top:1px}}
+/* Mobile layout: prevent header and navigation controls from widening the page */
+@media(max-width:850px){
+ html,body{width:100%;max-width:100%;overflow-x:hidden}
+ .app,.main,.content,.topbar,.top-actions{min-width:0;max-width:100%}
+ .topbar{flex-wrap:wrap;align-items:center}
+ .topbar>div:first-child{min-width:0;max-width:100%;flex:1 1 100%}
+ .top-actions{width:100%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+ #businessBranchContext{min-width:0;max-width:100%;flex:1 1 100%;flex-wrap:wrap}
+ #businessBranchSelector{min-width:0;max-width:100%}
+ .mobile-nav{width:100%;max-width:100%;box-sizing:border-box;flex-wrap:nowrap;overflow:hidden}
+ .mobile-nav button{flex:1 1 0;min-width:0;max-width:100%;padding-left:0;padding-right:0}
+ .mobile-nav.platform-admin-mode{display:flex;justify-content:space-between;overflow:hidden}
+ .mobile-nav.platform-admin-mode [data-page^="platform-"]{flex:1 1 0;min-width:0}
+}
+@media(max-width:420px){
+ .top-actions .pill{padding:7px 8px;font-size:11px}
+ .top-actions .avatar{flex:0 0 34px}
+ .mobile-nav button span:last-child{font-size:9px;letter-spacing:-.2px}
+}
 </style></head><body>
 <div id="wafyLanding" class="landing">
   <header class="landing-header"><div class="brand"><div class="brandmark">W</div><div><strong>WAFY</strong><small>LOYALTY & REWARDS</small></div></div><button type="button" class="landing-share" id="landingShare">↗ مشاركة التطبيق</button></header>
