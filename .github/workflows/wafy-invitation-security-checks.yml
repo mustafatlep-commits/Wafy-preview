@@ -107,8 +107,8 @@ jobs:
               Path("supabase/migrations/202612210003_branch_ledger_write_hardening.sql"),
               Path("supabase/migrations/202612210004_platform_admin_point_rules.sql"),
               Path("supabase/migrations/202612210005_secure_branch_membership_assignment.sql"),
-              Path("supabase/migrations/202612210006_idempotent_branch_loyalty_operations.sql
-            supabase/migrations/202612210007_platform_business_idempotency.sql"),
+              Path("supabase/migrations/202612210006_idempotent_branch_loyalty_operations.sql"),
+              Path("supabase/migrations/202612210007_platform_business_idempotency.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
