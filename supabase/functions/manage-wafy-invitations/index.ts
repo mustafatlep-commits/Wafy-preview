@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
       if (!platform) return json(403, { error: "هذه القائمة متاحة لصاحب المنصة فقط." }, origin);
       const { data, error } = await admin.from("wafy_pending_invitations")
         .select("id,email,created_at,expires_at,invited_by")
-        .eq("invitation_type", "business_owner").is("accepted_at", null).is("revoked_at", null)
+        .eq("invitation_type", "business_owner").not("delivery_confirmed_at", "is", null).is("accepted_at", null).is("revoked_at", null)
         .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(100);
       if (error) return json(503, { error: "تعذر تحميل دعوات أصحاب الأنشطة." }, origin);
       return json(200, { success: true, invitations: data ?? [] }, origin);
@@ -53,8 +53,9 @@ Deno.serve(async (req: Request) => {
     if (action === "list_branch") {
       const branchId = typeof body.branch_id === "string" ? body.branch_id : "";
       if (!/^[0-9a-f-]{36}$/i.test(branchId)) return json(400, { error: "فرع غير صالح." }, origin);
-      const { data: branch, error: branchError } = await admin.from("branches").select("id,business_id").eq("id", branchId).maybeSingle();
+      const { data: branch, error: branchError } = await admin.from("branches").select("id,business_id,is_active").eq("id", branchId).maybeSingle();
       if (branchError || !branch) return json(404, { error: "الفرع غير موجود." }, origin);
+      if (!branch.is_active) return json(404, { error: "الفرع متوقف ولا يمكن عرض دعواته." }, origin);
       const [bm, manager] = await Promise.all([
         admin.from("business_members").select("role").eq("business_id", branch.business_id).eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
         admin.from("branch_members").select("role").eq("business_id", branch.business_id).eq("branch_id", branchId).eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
@@ -66,7 +67,7 @@ Deno.serve(async (req: Request) => {
       let query = admin.from("wafy_pending_invitations")
         .select("id,email,role,created_at,expires_at,invited_by")
         .eq("invitation_type", "branch_staff").eq("business_id", branch.business_id).eq("branch_id", branchId)
-        .is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())
+        .not("delivery_confirmed_at", "is", null).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString())
         .order("created_at", { ascending: false }).limit(100);
       if (branchManager && !platform && !businessAdmin) query = query.eq("role", "staff");
       const { data, error } = await query;
