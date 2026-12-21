@@ -21,6 +21,55 @@ on:
       - fix/idempotent-loyalty-operations
 
 jobs:
+  app-js-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax-check inline application scripts
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class InlineScripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.current = None
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.current = (attrs.get("type", "").lower(), "src" in attrs, [])
+
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current[2].append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.current is not None:
+                      kind, external, chunks = self.current
+                      if not external and kind in ("", "text/javascript", "application/javascript", "module"):
+                          source = "".join(chunks).strip()
+                          if source:
+                              self.scripts.append((kind, source))
+                      self.current = None
+
+          parser = InlineScripts()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline application scripts found")
+          with tempfile.TemporaryDirectory() as directory:
+              for index, (kind, source) in enumerate(parser.scripts):
+                  suffix = ".mjs" if kind == "module" else ".js"
+                  path = Path(directory) / f"inline-{index}{suffix}"
+                  path.write_text(source, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(path)], check=True)
+                  print(f"JavaScript syntax OK: inline script {index + 1}")
+          PY
+
   edge-types:
     runs-on: ubuntu-latest
     steps:
