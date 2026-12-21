@@ -4,3 +4,6 @@ verify_jwt = true
 
 [functions.create-platform-business]
 verify_jwt = true
+
+[functions.accept-wafy-invitation]
+verify_jwt = true
