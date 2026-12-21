@@ -277,7 +277,7 @@ Deno.serve(async (req: Request) => {
     // one-account/multiple-branches model without silently enrolling strangers.
     if (targetIsConfirmed && !existingBusinessBranchMembership) {
       return json(409, {
-        error: "This email already has an active WAFY account but is not a member of this business. The account owner must accept a branch invitation before access can be granted.",
+        error: "هذا البريد مرتبط بحساب WAFY مؤكد لكنه ليس عضوًا في هذا النشاط. لم تُرسل دعوة ولم تُمنح أي صلاحية؛ يلزم إكمال مسار قبول الحسابات الحالية قبل إضافته.",
         invitation_sent: false,
       }, origin);
     }
