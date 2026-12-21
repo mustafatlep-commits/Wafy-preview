@@ -131,7 +131,7 @@ jobs:
           if '.from("branch_members").insert' in branch or '.from("branch_members").upsert' in branch:
               raise SystemExit("Branch issuer must not create branch membership before acceptance")
 
-          for required in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "p_invitation_id", "wafy_accept_pending_invitation"]:
+          for required in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "p_invitation_id", "wafy_accept_pending_invitation", "updateUserById", "wafy_password_setup_pending"]:
               if required not in accept:
                   raise SystemExit(f"Acceptance endpoint is missing {required}")
           for required in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "p_invitation_id uuid", "p_user_id IS NULL", "p_token_hash !~ '^[0-9a-f]{64}$'", "requires_password_setup boolean NOT NULL DEFAULT false", "wafy_pending_branch_invitation_unique", "wafy_pending_owner_invitation_unique", "TO service_role"]:
@@ -145,6 +145,8 @@ jobs:
           for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation", "wafy_password_setup_pending", "localStorage.setItem('wafy_password_setup_pending','1')", "resetPasswordForEmail"]:
               if required not in app:
                   raise SystemExit(f"Invitation UI is missing {required}")
+          if "sessionStorage.setItem('wafy_password_setup_pending'" in app or "sessionStorage.getItem('wafy_password_setup_pending'" in app:
+              raise SystemExit("Invitation password setup must survive tab closure")
           if "invite.setPassword" in app or "wafy_set_password" in app:
               raise SystemExit("Password setup must be driven by the server-side invitation record, not URL flags")
 
