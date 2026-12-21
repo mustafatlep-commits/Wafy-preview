@@ -49,6 +49,26 @@ BEGIN
   IF p_request_id IS NULL THEN
     RAISE EXCEPTION 'Request ID is required';
   END IF;
+  -- Re-check current authorization before returning a cached response.
+  IF NOT public.has_business_role(p_business_id, ARRAY['owner','admin']::text[]) THEN
+    RAISE EXCEPTION 'Manual point adjustments require business owner/admin permission';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id AND b.business_id = p_business_id AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Branch not found or inactive';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.loyalty_accounts la
+    JOIN public.customers c ON c.id = la.customer_id AND c.business_id = la.business_id
+    WHERE la.id = p_loyalty_account_id
+      AND la.business_id = p_business_id
+      AND c.archived_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Loyalty account not found';
+  END IF;
 
   v_hash := pg_catalog.jsonb_build_object(
     'business_id', p_business_id,
@@ -117,6 +137,26 @@ BEGIN
     RAISE EXCEPTION 'Request ID is required';
   END IF;
 
+  IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
+    RAISE EXCEPTION 'Not authorized for this branch';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id AND b.business_id = p_business_id AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Branch not found or inactive';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.loyalty_accounts la
+    JOIN public.customers c ON c.id = la.customer_id AND c.business_id = la.business_id
+    WHERE la.id = p_loyalty_account_id
+      AND la.business_id = p_business_id
+      AND c.archived_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Loyalty account not found';
+  END IF;
+
   v_hash := pg_catalog.jsonb_build_object(
     'business_id', p_business_id,
     'branch_id', p_branch_id,
@@ -181,6 +221,26 @@ BEGIN
   END IF;
   IF p_request_id IS NULL THEN
     RAISE EXCEPTION 'Request ID is required';
+  END IF;
+
+  IF NOT public.wafy_has_branch_access(p_business_id, p_branch_id) THEN
+    RAISE EXCEPTION 'Not authorized for this branch';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id = p_branch_id AND b.business_id = p_business_id AND b.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Branch not found or inactive';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.loyalty_accounts la
+    JOIN public.customers c ON c.id = la.customer_id AND c.business_id = la.business_id
+    WHERE la.id = p_loyalty_account_id
+      AND la.business_id = p_business_id
+      AND c.archived_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Loyalty account not found';
   END IF;
 
   v_hash := pg_catalog.jsonb_build_object(
