@@ -41,6 +41,8 @@ DECLARE
   v_hash text;
   v_saved_hash text;
   v_response jsonb;
+  v_balance integer;
+  v_new_balance integer;
 BEGIN
   v_user_id := auth.uid();
   IF v_user_id IS NULL THEN
@@ -97,8 +99,45 @@ BEGIN
     RETURN v_response;
   END IF;
 
-  v_response := public.wafy_adjust_points_for_branch(
-    p_business_id, p_branch_id, p_loyalty_account_id, p_points, p_description
+  IF p_points IS NULL OR p_points <= 0 THEN
+    RAISE EXCEPTION 'Points to add must be a positive integer';
+  END IF;
+
+  SELECT la.points_balance INTO v_balance
+  FROM public.loyalty_accounts la
+  JOIN public.customers c
+    ON c.id = la.customer_id AND c.business_id = la.business_id
+  WHERE la.id = p_loyalty_account_id
+    AND la.business_id = p_business_id
+    AND c.archived_at IS NULL
+  FOR UPDATE OF la;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Loyalty account not found';
+  END IF;
+
+  IF v_balance::bigint + p_points::bigint > 2147483647 THEN
+    RAISE EXCEPTION 'Invalid resulting points balance';
+  END IF;
+  v_new_balance := v_balance + p_points;
+
+  PERFORM pg_catalog.set_config('wafy.branch_id', p_branch_id::text, true);
+  PERFORM pg_catalog.set_config(
+    'wafy.transaction_description',
+    pg_catalog.left(
+      COALESCE(NULLIF(pg_catalog.btrim(p_description), ''), 'إضافة نقاط يدوية'),
+      500
+    ),
+    true
+  );
+
+  UPDATE public.loyalty_accounts
+  SET points_balance = v_new_balance
+  WHERE id = p_loyalty_account_id
+    AND business_id = p_business_id;
+
+  v_response := pg_catalog.jsonb_build_object(
+    'success', true,
+    'new_balance', v_new_balance
   );
 
   INSERT INTO public.wafy_operation_idempotency (
@@ -284,7 +323,15 @@ END;
 $function$;
 
 -- Disable the non-idempotent browser-callable signatures.
-REVOKE ALL ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) FROM PUBLIC, anon, authenticated;
+DO $revoke_legacy_manual_points$
+BEGIN
+  IF pg_catalog.to_regprocedure(
+    'public.wafy_adjust_points_for_branch(uuid,uuid,uuid,integer,text)'
+  ) IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.wafy_adjust_points_for_branch(uuid, uuid, uuid, integer, text) FROM PUBLIC, anon, authenticated';
+  END IF;
+END;
+$revoke_legacy_manual_points$;
 REVOKE ALL ON FUNCTION public.wafy_earn_purchase_points_for_branch(uuid, uuid, uuid, numeric) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.wafy_redeem_reward_for_branch(uuid, uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 
