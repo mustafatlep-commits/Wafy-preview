@@ -29,6 +29,7 @@ CREATE TABLE public.wafy_pending_invitations (
     (invitation_type = 'branch_staff'
       AND business_id IS NOT NULL
       AND branch_id IS NOT NULL
+      AND role IS NOT NULL
       AND role IN ('manager', 'staff')
       AND business_payload IS NULL)
     OR
@@ -36,6 +37,7 @@ CREATE TABLE public.wafy_pending_invitations (
       AND business_id IS NULL
       AND branch_id IS NULL
       AND role IS NULL
+      AND business_payload IS NOT NULL
       AND pg_catalog.jsonb_typeof(business_payload) = 'object')
   ),
   CONSTRAINT wafy_pending_invitation_branch_business_fk
