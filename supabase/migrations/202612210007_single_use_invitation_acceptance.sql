@@ -108,7 +108,7 @@ BEGIN
     INTO v_user_email
   FROM auth.users u
   WHERE u.id = p_user_id
-    AND COALESCE(u.email_confirmed_at, u.confirmed_at) IS NOT NULL;
+    AND u.email_confirmed_at IS NOT NULL;
 
   IF v_user_email IS NULL
      OR v_user_email <> pg_catalog.lower(pg_catalog.btrim(p_verified_email)) THEN
