@@ -129,14 +129,21 @@ Deno.serve(async (req: Request) => {
           invitation_sent: false,
         }, origin);
       }
-      const { data: memberships, error: membershipError } = await adminClient
-        .from("business_members").select("id").eq("user_id", targetUser.id).limit(1);
-      if (membershipError) {
-        return json(500, { error: "تعذر التحقق بأمان من عضوية صاحب النشاط." }, origin);
+      const [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows] = await Promise.all([
+        adminClient.from("business_members").select("id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("branch_members").select("id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("platform_admins").select("user_id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("audit_logs").select("id").eq("user_id", targetUser.id).limit(1),
+        adminClient.from("point_transactions").select("id").eq("created_by", targetUser.id).limit(1),
+        adminClient.from("reward_redemptions").select("id").eq("created_by", targetUser.id).limit(1),
+      ]);
+      const referenceChecks = [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows];
+      if (referenceChecks.some((result) => result.error)) {
+        return json(500, { error: "تعذر التحقق بأمان من ارتباطات حساب صاحب النشاط." }, origin);
       }
-      if (memberships?.length) {
+      if (referenceChecks.some((result) => result.data?.length)) {
         return json(409, {
-          error: "هذا الحساب مرتبط بالفعل بنشاط. لا يمكن إنشاء نشاط مكرر قبل مراجعة الربط السابق.",
+          error: "هذا الحساب المعلق مرتبط بالفعل ببيانات في WAFY. لن يتم حذفه؛ يجب معالجة الدعوة السابقة أولاً.",
           invitation_sent: false,
         }, origin);
       }
