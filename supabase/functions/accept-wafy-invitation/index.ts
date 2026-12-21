@@ -54,15 +54,17 @@ Deno.serve(async (req: Request) => {
     return json(403, { error: "يجب تأكيد البريد الإلكتروني قبل قبول الدعوة." }, origin);
   }
 
-  let payload: { token?: unknown };
+  let payload: { invitation_id?: unknown; token?: unknown };
   try {
     payload = await req.json();
   } catch {
     return json(400, { error: "بيانات الدعوة غير صالحة." }, origin);
   }
+  const invitationId = typeof payload?.invitation_id === "string" ? payload.invitation_id.trim() : "";
   const token = typeof payload?.token === "string" ? payload.token.trim() : "";
-  if (token.length < 32 || token.length > 512 || !/^[A-Za-z0-9_-]+$/.test(token)) {
-    return json(400, { error: "رمز الدعوة غير صالح." }, origin);
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(invitationId) || token.length < 32 || token.length > 128 || !/^[A-Za-z0-9_-]+$/.test(token)) {
+    return json(400, { error: "رابط الدعوة أو رمزه غير صالح." }, origin);
   }
 
   try {
@@ -70,6 +72,7 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data, error } = await adminClient.rpc("wafy_accept_pending_invitation", {
+      p_invitation_id: invitationId,
       p_token_hash: await sha256Hex(token),
       p_user_id: user.id,
       p_verified_email: user.email.toLowerCase(),
