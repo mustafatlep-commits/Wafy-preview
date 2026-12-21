@@ -279,6 +279,16 @@ Deno.serve(async (req: Request) => {
       // Existing confirmed WAFY users accept branch access from their own
       // authenticated session. Never attach them directly from an inviter's
       // service-role request.
+      const { error: expireOldInvitationError } = await adminClient
+        .from("wafy_branch_invitations")
+        .update({ status: "expired" })
+        .eq("branch_id", branchId)
+        .eq("user_id", targetUser.id)
+        .eq("status", "pending")
+        .lte("expires_at", new Date().toISOString());
+      if (expireOldInvitationError) {
+        return json(500, { error: "تعذر إغلاق الدعوة المنتهية قبل إنشاء دعوة جديدة.", invitation_sent: false }, origin);
+      }
       const invitationPayload = {
         business_id: branch.business_id,
         branch_id: branchId,
