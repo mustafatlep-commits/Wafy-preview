@@ -296,6 +296,16 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Branch managers cannot modify another branch manager", invitation_sent: invitationSent }, origin);
     }
 
+    // A confirmed account already assigned to this business through another
+    // branch must explicitly accept a separate invitation before being added
+    // to this branch. Never silently expand a confirmed user's branch scope.
+    if (targetIsConfirmed && !previousMembership) {
+      return json(409, {
+        error: "This confirmed WAFY account must accept an invitation to this branch before its access can be expanded.",
+        invitation_sent: false,
+      }, origin);
+    }
+
     if (resendExistingPendingInvite) {
       const inviteUrl = new URL(inviteBaseUrl.toString());
       inviteUrl.searchParams.set("wafy_flow", "branch_invite");
