@@ -131,6 +131,53 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.wafy_revoke_pending_invitation(
+  p_invitation_id uuid,
+  p_actor_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_invitation public.wafy_pending_invitations%ROWTYPE;
+  v_authorized boolean := false;
+BEGIN
+  IF COALESCE(auth.role(), '') <> 'service_role' THEN RAISE EXCEPTION 'Service role required'; END IF;
+  IF p_invitation_id IS NULL OR p_actor_id IS NULL THEN RAISE EXCEPTION 'بيانات إلغاء الدعوة غير صحيحة'; END IF;
+  SELECT i.* INTO v_invitation FROM public.wafy_pending_invitations i
+    WHERE i.id = p_invitation_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF v_invitation.accepted_at IS NOT NULL OR v_invitation.revoked_at IS NOT NULL
+     OR v_invitation.expires_at <= pg_catalog.now() THEN RETURN false; END IF;
+
+  PERFORM 1 FROM public.platform_admins pa WHERE pa.user_id = p_actor_id FOR SHARE;
+  v_authorized := FOUND;
+  IF v_invitation.invitation_type = 'business_owner' THEN
+    IF NOT v_authorized THEN RAISE EXCEPTION 'دعوات أصحاب الأنشطة لا يلغيها إلا صاحب المنصة'; END IF;
+  ELSE
+    IF NOT v_authorized THEN
+      PERFORM 1 FROM public.business_members bm WHERE bm.business_id = v_invitation.business_id
+        AND bm.user_id = p_actor_id AND bm.is_active = true AND bm.role IN ('owner','admin') FOR SHARE;
+      v_authorized := FOUND;
+    END IF;
+    IF NOT v_authorized AND v_invitation.role = 'staff' THEN
+      PERFORM 1 FROM public.branch_members bm WHERE bm.business_id = v_invitation.business_id
+        AND bm.branch_id = v_invitation.branch_id AND bm.user_id = p_actor_id
+        AND bm.is_active = true AND bm.role = 'manager' FOR SHARE;
+      v_authorized := FOUND;
+    END IF;
+    IF NOT v_authorized THEN RAISE EXCEPTION 'ليس لديك صلاحية إلغاء هذه الدعوة'; END IF;
+  END IF;
+
+  UPDATE public.wafy_pending_invitations SET revoked_at = pg_catalog.now()
+    WHERE id = v_invitation.id AND accepted_at IS NULL AND revoked_at IS NULL
+      AND expires_at > pg_catalog.now();
+  RETURN FOUND;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.wafy_issue_pending_invitation(
   p_invitation_id uuid, p_invitation_type text, p_email text, p_token_hash text,
   p_invited_by uuid, p_business_id uuid, p_branch_id uuid, p_role text,
