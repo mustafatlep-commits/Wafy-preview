@@ -1341,6 +1341,11 @@ async function createPlatformBusiness(){
   }
   if(!data?.success||!data?.business_id)throw new Error(data?.error||'لم يؤكد الخادم إنشاء النشاط وربط صاحبه.');
   if(data.replayed!==true)await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},data.business_id);
+  if(data.invitation_pending===true&&data.invitation_sent===false){
+   $('platformCreateStatus').textContent=data.warning||'تم إنشاء النشاط وربط صاحبه، لكن دعوة المالك ما زالت معلقة. أعد المحاولة بنفس البيانات لإرسال الدعوة دون إنشاء نشاط مكرر.';
+   alert($('platformCreateStatus').textContent);
+   return;
+  }
   delete pendingRequests[fingerprint];
   localStorage.setItem(pendingKey,JSON.stringify(pendingRequests));
   ['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');
