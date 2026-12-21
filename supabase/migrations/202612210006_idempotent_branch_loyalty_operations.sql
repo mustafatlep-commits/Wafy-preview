@@ -96,7 +96,7 @@ BEGIN
     IF v_saved_hash <> v_hash THEN
       RAISE EXCEPTION 'Request ID was already used with different operation data';
     END IF;
-    RETURN v_response;
+    RETURN v_response || pg_catalog.jsonb_build_object('replayed', true);
   END IF;
 
   IF p_points IS NULL OR p_points <= 0 THEN
@@ -137,7 +137,8 @@ BEGIN
 
   v_response := pg_catalog.jsonb_build_object(
     'success', true,
-    'new_balance', v_new_balance
+    'new_balance', v_new_balance,
+    'replayed', false
   );
 
   INSERT INTO public.wafy_operation_idempotency (
@@ -219,12 +220,14 @@ BEGIN
     IF v_saved_hash <> v_hash THEN
       RAISE EXCEPTION 'Request ID was already used with different operation data';
     END IF;
-    RETURN v_response;
+    RETURN v_response || pg_catalog.jsonb_build_object('replayed', true);
   END IF;
 
   v_response := public.wafy_earn_purchase_points_for_branch(
     p_business_id, p_branch_id, p_loyalty_account_id, p_purchase_amount
   );
+
+  v_response := v_response || pg_catalog.jsonb_build_object('replayed', false);
 
   INSERT INTO public.wafy_operation_idempotency (
     business_id, user_id, operation, request_id, request_fingerprint, response
@@ -305,12 +308,14 @@ BEGIN
     IF v_saved_hash <> v_hash THEN
       RAISE EXCEPTION 'Request ID was already used with different operation data';
     END IF;
-    RETURN v_response;
+    RETURN v_response || pg_catalog.jsonb_build_object('replayed', true);
   END IF;
 
   v_response := public.wafy_redeem_reward_for_branch(
     p_business_id, p_branch_id, p_loyalty_account_id, p_reward_id
   );
+
+  v_response := v_response || pg_catalog.jsonb_build_object('replayed', false);
 
   INSERT INTO public.wafy_operation_idempotency (
     business_id, user_id, operation, request_id, request_fingerprint, response
