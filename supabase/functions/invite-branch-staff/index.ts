@@ -284,7 +284,6 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .maybeSingle();
     if (existingBusinessBranchMembershipError) {
-      await cleanupCreatedPendingUser();
       return json(500, { error: "Could not verify the invited account's existing branch access" }, origin);
     }
 
@@ -305,7 +304,6 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", targetUser.id)
       .maybeSingle();
     if (previousMembershipError) {
-      await cleanupCreatedPendingUser();
       return json(500, { error: "Could not inspect the account's existing branch assignment" }, origin);
     }
     if (isBranchManager && !isPlatformAdmin && !isBusinessAdmin &&
@@ -331,7 +329,6 @@ Deno.serve(async (req: Request) => {
       .single();
 
     if (assignmentError || !assignedMembership) {
-      await cleanupCreatedPendingUser();
       return json(409, {
         error: invitationSent
           ? "The invitation email was accepted by Auth, but the account could not yet be assigned to this branch. Keep the pending account and retry after resolving the database error."
