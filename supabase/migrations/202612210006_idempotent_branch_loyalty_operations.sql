@@ -13,7 +13,7 @@ CREATE TABLE public.wafy_operation_idempotency (
     operation IN ('branch_manual_points', 'branch_purchase_points', 'branch_reward_redemption')
   ),
   request_id uuid NOT NULL,
-  request_hash text NOT NULL,
+  request_fingerprint text NOT NULL,
   response jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
   PRIMARY KEY (business_id, user_id, operation, request_id)
@@ -50,20 +50,20 @@ BEGIN
     RAISE EXCEPTION 'Request ID is required';
   END IF;
 
-  v_hash := pg_catalog.md5(pg_catalog.jsonb_build_object(
+  v_hash := pg_catalog.jsonb_build_object(
     'business_id', p_business_id,
     'branch_id', p_branch_id,
     'loyalty_account_id', p_loyalty_account_id,
     'points', p_points,
     'description', p_description
-  )::text);
+  )::text;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtext(p_business_id::text || ':' || v_user_id::text),
     pg_catalog.hashtext('branch_manual_points:' || p_request_id::text)
   );
 
-  SELECT request_hash, response INTO v_saved_hash, v_response
+  SELECT request_fingerprint, response INTO v_saved_hash, v_response
   FROM public.wafy_operation_idempotency
   WHERE business_id = p_business_id
     AND user_id = v_user_id
@@ -82,7 +82,7 @@ BEGIN
   );
 
   INSERT INTO public.wafy_operation_idempotency (
-    business_id, user_id, operation, request_id, request_hash, response
+    business_id, user_id, operation, request_id, request_fingerprint, response
   ) VALUES (
     p_business_id, v_user_id, 'branch_manual_points', p_request_id, v_hash, v_response
   );
@@ -117,19 +117,19 @@ BEGIN
     RAISE EXCEPTION 'Request ID is required';
   END IF;
 
-  v_hash := pg_catalog.md5(pg_catalog.jsonb_build_object(
+  v_hash := pg_catalog.jsonb_build_object(
     'business_id', p_business_id,
     'branch_id', p_branch_id,
     'loyalty_account_id', p_loyalty_account_id,
     'purchase_amount', p_purchase_amount
-  )::text);
+  )::text;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtext(p_business_id::text || ':' || v_user_id::text),
     pg_catalog.hashtext('branch_purchase_points:' || p_request_id::text)
   );
 
-  SELECT request_hash, response INTO v_saved_hash, v_response
+  SELECT request_fingerprint, response INTO v_saved_hash, v_response
   FROM public.wafy_operation_idempotency
   WHERE business_id = p_business_id
     AND user_id = v_user_id
@@ -148,7 +148,7 @@ BEGIN
   );
 
   INSERT INTO public.wafy_operation_idempotency (
-    business_id, user_id, operation, request_id, request_hash, response
+    business_id, user_id, operation, request_id, request_fingerprint, response
   ) VALUES (
     p_business_id, v_user_id, 'branch_purchase_points', p_request_id, v_hash, v_response
   );
@@ -183,19 +183,19 @@ BEGIN
     RAISE EXCEPTION 'Request ID is required';
   END IF;
 
-  v_hash := pg_catalog.md5(pg_catalog.jsonb_build_object(
+  v_hash := pg_catalog.jsonb_build_object(
     'business_id', p_business_id,
     'branch_id', p_branch_id,
     'loyalty_account_id', p_loyalty_account_id,
     'reward_id', p_reward_id
-  )::text);
+  )::text;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtext(p_business_id::text || ':' || v_user_id::text),
     pg_catalog.hashtext('branch_reward_redemption:' || p_request_id::text)
   );
 
-  SELECT request_hash, response INTO v_saved_hash, v_response
+  SELECT request_fingerprint, response INTO v_saved_hash, v_response
   FROM public.wafy_operation_idempotency
   WHERE business_id = p_business_id
     AND user_id = v_user_id
@@ -214,7 +214,7 @@ BEGIN
   );
 
   INSERT INTO public.wafy_operation_idempotency (
-    business_id, user_id, operation, request_id, request_hash, response
+    business_id, user_id, operation, request_id, request_fingerprint, response
   ) VALUES (
     p_business_id, v_user_id, 'branch_reward_redemption', p_request_id, v_hash, v_response
   );
