@@ -692,7 +692,6 @@ document.getElementById('branchRedeemSubmit').addEventListener('click',async()=>
  const customer=branchWorkspaceCustomers.find(c=>c.id===document.getElementById('branchCustomerSelector').value);
  const reward=branchWorkspaceRewards.find(r=>r.id===document.getElementById('branchRewardSelector').value);
  if(!customer?.account||!reward||!activeBranchContext){msg.textContent='اختر العميل والمكافأة أولاً.';return;}
- if(Number(customer.account.points_balance)<Number(reward.points_required)){msg.textContent='رصيد العميل غير كافٍ لهذه المكافأة.';return;}
  if(!confirm('تأكيد استبدال «'+reward.name+'» مقابل '+reward.points_required+' نقطة من رصيد العميل؟'))return;
  b.disabled=true;b.textContent='جارٍ تنفيذ الاستبدال...';
  try{
@@ -1508,7 +1507,6 @@ async function confirmRedeem(){
  const branchId=requireSelectedOperationalBranch();if(!branchId)return;
  if(!supabaseClient||!cloudBusinessId){alert('الاتصال السحابي غير جاهز. سجّل الدخول وانتظر ظهور حالة السحابة «متصل» ثم أعد المحاولة.');return}
  if(!c.cloudId||!c.loyaltyAccountId||!r.cloudId){alert('بيانات العميل أو المكافأة لم تكتمل مزامنتها بعد. انتظر اكتمال المزامنة ثم أعد المحاولة.');return}
- if(c.points<r.cost){alert('رصيد العميل المحلي لا يكفي. سيتم التحقق من الرصيد الفعلي في السحابة أيضاً.');return}
  redeemBusy=true;const btn=$('confirmRedeem');btn.disabled=true;btn.textContent='جارٍ تنفيذ الاستبدال...';
  try{
   const operationPayload={business_id:cloudBusinessId,branch_id:branchId,loyalty_account_id:c.loyaltyAccountId,reward_id:r.cloudId};
@@ -1517,7 +1515,7 @@ async function confirmRedeem(){
   if(error)throw error;
   const result=Array.isArray(data)?data[0]:data;
   if(!result||result.success!==true)throw new Error('لم يؤكد الخادم نجاح الاستبدال.');
-  c.points=Number(result.new_balance);state.redeems=Number(state.redeems||0)+1;
+  c.points=Number(result.new_balance);if(result.replayed!==true)state.redeems=Number(state.redeems||0)+1;
   localStorage.setItem(STORE,JSON.stringify(state));clearWafyPendingRequest(pending);
   render();if(activeProfileId)renderProfile();closeModal('redeemModal');
   try{
