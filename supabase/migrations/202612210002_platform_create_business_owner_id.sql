@@ -4,7 +4,12 @@
 -- the legacy text-email overload for calls that omit the owner parameter.
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.wafy_platform_create_business(
+-- The preceding legacy migration created this same UUID signature with defaults.
+-- PostgreSQL cannot remove those defaults via CREATE OR REPLACE, so drop and recreate
+-- the function inside this transaction before installing the unambiguous signature.
+DROP FUNCTION IF EXISTS public.wafy_platform_create_business(text, text, text, text, text, uuid);
+
+CREATE FUNCTION public.wafy_platform_create_business(
   p_name text,
   p_category text,
   p_phone text,
