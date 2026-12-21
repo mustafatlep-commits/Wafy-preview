@@ -270,10 +270,10 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", targetUser.id)
       .maybeSingle();
     if (existingMembershipError) {
-      return json(500, { error: "Could not verify the invited account's business access" }, origin);
+      return json(500, { error: "Could not verify the invited account's business access", invitation_sent: invitationSent }, origin);
     }
     if (existingBusinessMembership) {
-      return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff" }, origin);
+      return json(409, { error: "This account already has business-wide access and cannot be added as branch-only staff", invitation_sent: invitationSent }, origin);
     }
 
     const { data: existingBusinessBranchMembership, error: existingBusinessBranchMembershipError } = await adminClient
@@ -284,7 +284,7 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .maybeSingle();
     if (existingBusinessBranchMembershipError) {
-      return json(500, { error: "Could not verify the invited account's existing branch access" }, origin);
+      return json(500, { error: "Could not verify the invited account's existing branch access", invitation_sent: invitationSent }, origin);
     }
 
     // A confirmed account may be assigned to another branch only if it is
@@ -304,16 +304,16 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", targetUser.id)
       .maybeSingle();
     if (previousMembershipError) {
-      return json(500, { error: "Could not inspect the account's existing branch assignment" }, origin);
+      return json(500, { error: "Could not inspect the account's existing branch assignment", invitation_sent: invitationSent }, origin);
     }
     if (isBranchManager && !isPlatformAdmin && !isBusinessAdmin &&
       previousMembership?.role === "manager") {
-      return json(403, { error: "Branch managers cannot modify another branch manager" }, origin);
+      return json(403, { error: "Branch managers cannot modify another branch manager", invitation_sent: invitationSent }, origin);
     }
 
     // Supabase Auth invitation has already been sent for newly invited users.
-    // Create/update the assignment only after the caller, target account,
-    // business boundary, role, and invitation eligibility have been verified.
+    // The caller and branch permissions were checked before sending. Auth has
+    // already sent the invite; now commit the exact branch assignment.
     // Use the server-side service-role client so the browser-callable membership
     // RPC can remain update-only and cannot be abused to enroll arbitrary users.
     const { data: assignedMembership, error: assignmentError } = await adminClient
