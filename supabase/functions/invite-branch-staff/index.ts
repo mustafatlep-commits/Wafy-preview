@@ -301,23 +301,33 @@ Deno.serve(async (req: Request) => {
 
     // First commit the exact branch assignment. Only after it succeeds do we
     // ask Supabase Auth to send the invitation email.
-    const { data: rpcData, error: rpcError } = await callerClient.rpc(
-      "wafy_manage_branch_member",
-      {
-        p_branch_id: branchId,
-        p_user_id: targetUser.id,
-        p_role: requestedRole,
-        p_is_active: true,
-      },
-    );
+    // Create/update the assignment only after the caller, target account,
+    // business boundary, role, and invitation eligibility have been verified.
+    // Use the server-side service-role client so the browser-callable membership
+    // RPC can remain update-only and cannot be abused to enroll arbitrary users.
+    const { data: assignedMembership, error: assignmentError } = await adminClient
+      .from("branch_members")
+      .upsert({
+        business_id: branch.business_id,
+        branch_id: branchId,
+        user_id: targetUser.id,
+        role: requestedRole,
+        is_active: true,
+      }, { onConflict: "branch_id,user_id" })
+      .select("id")
+      .single();
 
-    if (rpcError || !rpcData?.success) {
+    if (assignmentError || !assignedMembership) {
       await cleanupCreatedPendingUser();
       return json(409, {
         error: "The account could not be assigned to this branch. No invitation email was sent.",
         invitation_sent: false,
       }, origin);
     }
+    const rpcData = {
+      success: true,
+      membership_id: assignedMembership.id,
+    };
 
     // The branch assignment is committed. From this point onward the pending
     // Auth user must be retained even if email delivery is ambiguous.
