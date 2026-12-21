@@ -15,6 +15,7 @@ on:
       - feature/branch-staff-foundation
       - fix/ledger-write-hardening
       - fix/platform-admin-point-rules
+      - fix/secure-branch-membership-assignment
 
 jobs:
   edge-types:
@@ -49,6 +50,7 @@ jobs:
               Path("supabase/migrations/202612210002_platform_create_business_owner_id.sql"),
               Path("supabase/migrations/202612210003_branch_ledger_write_hardening.sql"),
               Path("supabase/migrations/202612210004_platform_admin_point_rules.sql"),
+              Path("supabase/migrations/202612210005_secure_branch_membership_assignment.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
