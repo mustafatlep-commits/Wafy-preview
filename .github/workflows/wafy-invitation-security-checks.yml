@@ -1,4 +1,4 @@
-name: WAFY invitation, acceptance, and migration checks v3
+name: WAFY invitation, acceptance, and migration checks v4
 
 on:
   pull_request:
@@ -17,6 +17,7 @@ on:
       - fix/auth-invitation-lifecycle
       - fix/platform-business-idempotency
       - fix/accept-existing-wafy-accounts
+      - fix/accept-existing-wafy-accounts-v2
   push:
     branches:
       - feature/branch-staff-foundation
@@ -28,6 +29,7 @@ on:
       - fix/auth-invitation-lifecycle
       - fix/platform-business-idempotency
       - fix/accept-existing-wafy-accounts
+      - fix/accept-existing-wafy-accounts-v2
 jobs:
   app-js-syntax:
     runs-on: ubuntu-latest
