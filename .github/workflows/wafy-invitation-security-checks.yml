@@ -34,6 +34,7 @@ on:
       - security/fail-closed-unverified-invitations
       - security/single-use-invitation-acceptance
       - security/invitation-issuance-and-acceptance-ui
+      - feature/pending-invitation-management
 
 jobs:
   app-js-syntax:
