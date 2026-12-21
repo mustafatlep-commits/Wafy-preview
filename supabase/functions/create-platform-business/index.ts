@@ -43,22 +43,6 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-    let createdPendingOwnerId: string | null = null;
-    const cleanupCreatedPendingOwner = async () => {
-      if (!createdPendingOwnerId) return;
-      // Preserve the account if the business/owner membership may already
-      // have committed despite an interrupted RPC response.
-      const { data: membership, error: membershipCheckError } = await adminClient
-        .from("business_members").select("id")
-        .eq("user_id", createdPendingOwnerId).limit(1).maybeSingle();
-      if (membershipCheckError || membership) {
-        createdPendingOwnerId = null;
-        return;
-      }
-      const pendingId = createdPendingOwnerId;
-      const { error } = await adminClient.auth.admin.deleteUser(pendingId);
-      if (!error) createdPendingOwnerId = null;
-    };
     const consumeInviteLimit = async (scope: string, subject: string, limit: number) => {
       const { data, error } = await adminClient.rpc("wafy_consume_invitation_rate_limit", {
         p_scope: scope,
@@ -120,6 +104,7 @@ Deno.serve(async (req: Request) => {
         targetUser = {
           id: found.id,
           confirmed: Boolean(found.confirmed_at || found.email_confirmed_at || found.phone_confirmed_at),
+          userMetadata: found.user_metadata ?? {},
         };
         break;
       }
@@ -132,18 +117,51 @@ Deno.serve(async (req: Request) => {
       return json(503, { error: "تعذر إكمال البحث الآمن عن الحساب. حاول مرة أخرى لاحقًا." }, origin);
     }
 
+    let invitationSent = false;
     let needsInvitation = !targetUser?.confirmed;
-    if (!targetUser) {
-      const { data, error } = await adminClient.auth.admin.createUser({
-        email: ownerEmail,
-        email_confirm: false,
-        user_metadata: { wafy_invitation: "business_owner" },
-      });
-      if (error || !data.user) {
-        return json(409, { error: "تعذر تجهيز حساب صاحب النشاط. لم يتم إرسال دعوة." }, origin);
+
+    // Replace only orphaned pending accounts created by the old WAFY flow.
+    // Never delete a pending user who is already linked to a business.
+    if (targetUser && !targetUser.confirmed) {
+      if (targetUser.userMetadata?.wafy_invitation !== "business_owner") {
+        return json(409, {
+          error: "البريد مرتبط بحساب غير مؤكد موجود بالفعل. يجب معالجة دعوته السابقة قبل إنشاء نشاط جديد.",
+          invitation_sent: false,
+        }, origin);
       }
-      createdPendingOwnerId = data.user.id;
-      targetUser = { id: data.user.id, confirmed: false };
+      const { data: memberships, error: membershipError } = await adminClient
+        .from("business_members").select("id").eq("user_id", targetUser.id).limit(1);
+      if (membershipError) {
+        return json(500, { error: "تعذر التحقق بأمان من عضوية صاحب النشاط." }, origin);
+      }
+      if (memberships?.length) {
+        return json(409, {
+          error: "هذا الحساب مرتبط بالفعل بنشاط. لا يمكن إنشاء نشاط مكرر قبل مراجعة الربط السابق.",
+          invitation_sent: false,
+        }, origin);
+      }
+      const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetUser.id);
+      if (deleteError) {
+        return json(409, { error: "تعذر استبدال دعوة WAFY غير المكتملة بأمان." }, origin);
+      }
+      targetUser = null;
+    }
+
+    if (!targetUser) {
+      const redirectTo = new URL(APP_URL);
+      redirectTo.searchParams.set("wafy_flow", "business_owner_invite");
+      const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
+        data: { wafy_invitation: "business_owner" },
+        redirectTo: redirectTo.toString(),
+      });
+      if (inviteError || !invited.user) {
+        return json(409, {
+          error: "تعذر إرسال دعوة صاحب النشاط عبر Supabase Auth. لم يتم إنشاء النشاط.",
+          invitation_sent: false,
+        }, origin);
+      }
+      targetUser = { id: invited.user.id, confirmed: false };
+      invitationSent = true;
       needsInvitation = true;
     }
 
@@ -161,41 +179,22 @@ Deno.serve(async (req: Request) => {
       },
     );
     if (createError || !created?.success || !created?.business_id) {
-      await cleanupCreatedPendingOwner();
       return json(409, {
         error: createError?.message || "لم يؤكد الخادم إنشاء النشاط وربط صاحبه.",
         invitation_sent: false,
       }, origin);
     }
 
-    // The business and owner membership are committed. Keep the Auth account
-    // even if invitation email delivery later fails or returns ambiguously.
-    createdPendingOwnerId = null;
-
-    if (needsInvitation) {
-      const redirectTo = new URL(APP_URL);
-      redirectTo.searchParams.set("wafy_flow", "business_owner_invite");
-      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
-        redirectTo: redirectTo.toString(),
-      });
-      if (inviteError) {
-        return json(200, {
-          success: true,
-          business_id: created.business_id,
-          invitation_sent: "unknown",
-          warning: "تم إنشاء النشاط وربط صاحبه، لكن تعذر تأكيد وصول رسالة الدعوة. راجع إعدادات البريد ثم أعد إرسال الدعوة.",
-        }, origin);
-      }
-    }
-
+    // Invitation was sent through the Auth Admin API before creating the
+    // business. If the database call fails, retain the invited account; a retry
+    // can safely detect and replace an unlinked WAFY pending invitation.
     return json(200, {
       success: true,
       business_id: created.business_id,
-      invitation_sent: needsInvitation,
+      invitation_sent: invitationSent,
       owner_account_exists: !needsInvitation,
     }, origin);
   } catch (_error) {
-    try { await cleanupCreatedPendingOwner(); } catch (_cleanupError) { /* retain original failure */ }
     return json(400, { error: "تعذر معالجة طلب إنشاء النشاط." }, origin);
   }
 });
