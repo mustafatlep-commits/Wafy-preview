@@ -1,4 +1,4 @@
-name: WAFY invitation and migration checks v2
+name: WAFY invitation, acceptance, and migration checks v8
 
 on:
   pull_request:
@@ -16,6 +16,8 @@ on:
       - fix/loyalty-retry-recovery
       - fix/auth-invitation-lifecycle
       - fix/platform-business-idempotency
+      - fix/accept-existing-wafy-accounts
+      - fix/accept-existing-wafy-accounts-v2
   push:
     branches:
       - feature/branch-staff-foundation
@@ -26,6 +28,8 @@ on:
       - fix/loyalty-retry-recovery
       - fix/auth-invitation-lifecycle
       - fix/platform-business-idempotency
+      - fix/accept-existing-wafy-accounts
+      - fix/accept-existing-wafy-accounts-v2
 jobs:
   app-js-syntax:
     runs-on: ubuntu-latest
@@ -111,6 +115,7 @@ jobs:
               Path("supabase/migrations/202612210005_secure_branch_membership_assignment.sql"),
               Path("supabase/migrations/202612210006_idempotent_branch_loyalty_operations.sql"),
               Path("supabase/migrations/202612210007_platform_business_idempotency.sql"),
+              Path("supabase/migrations/202612210008_existing_account_branch_invitations.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))

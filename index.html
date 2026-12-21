@@ -183,6 +183,17 @@
   </div>
  </div>
 </div>
+<div id="branchPendingInvitations" style="display:none;position:fixed;inset:0;z-index:20010;background:#f3f8fc;overflow:auto;padding:22px">
+ <div style="max-width:620px;margin:25px auto"><div class="panel">
+  <div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Branch invitation</small></div></div>
+  <h2>دعوات فروع بانتظار موافقتك</h2>
+  <p>لن تُمنح صلاحية الفرع إلا بعد قبولك الدعوة من حسابك المسجل.</p>
+  <div id="branchPendingInvitationList" aria-live="polite"></div>
+  <div id="branchPendingInvitationStatus" class="auth-cloud-status" role="status"></div>
+  <button id="branchPendingLater" class="secondary" type="button" style="width:100%;margin-top:12px">متابعة إلى حسابي دون قبول الآن</button>
+  <button id="branchPendingLogout" class="secondary" type="button" style="width:100%;margin-top:8px">تسجيل الخروج</button>
+ </div></div>
+</div>
 <div id="customerPortal" style="display:none;position:fixed;inset:0;z-index:20001;background:#f3f8fc;overflow:auto;padding:22px"><div style="max-width:620px;margin:25px auto"><div class="panel"><div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">بطاقات الولاء الخاصة بك</small></div></div><div id="customerCardsContent" style="margin-top:20px"></div><button id="customerPortalLogout" class="secondary" style="margin-top:18px">تسجيل الخروج</button></div></div></div>
 
 <div class="app" style="display:none"><aside class="sidebar"><div class="brand"><div class="brandmark">W</div><div><strong>WAFY</strong><small>Loyalty Rewards Platform</small></div></div><button class="tenant" id="openBusinessProfile" style="text-align:right;color:white;cursor:pointer"><span>النشاط الحالي · ملف المعمل</span><b id="tenantName">معمل الشفاء للتحاليل الطبية</b></button><nav class="nav"><button class="active" data-page="dashboard">♛ &nbsp; Super Admin</button><button data-page="platform-overview" id="platformNav" style="display:none">⌂ &nbsp; الرئيسية</button><button data-page="platform-businesses" style="display:none">＋ &nbsp; إضافة نشاط جديد</button><button data-page="platform-members" style="display:none">♙ &nbsp; المشاركون</button><button data-page="platform-subscriptions" style="display:none">▤ &nbsp; الاشتراكات</button><button data-page="platform-reports" style="display:none">▥ &nbsp; التقارير والمدفوعات</button><button data-page="platform-audit" style="display:none">◷ &nbsp; سجل العمليات</button><button data-page="admins">♙ &nbsp; المديرون المساعدون</button><button data-page="customers">♙ &nbsp; العملاء</button><button data-page="rewards">✧ &nbsp; المكافآت</button><button data-page="redemptions">▤ &nbsp; سجل الاستبدال</button><button data-page="card">▦ &nbsp; بطاقة العميل</button><button data-page="scanner">📷 &nbsp; مسح QR</button><button data-page="profile">♙ &nbsp; ملف العميل</button><button data-page="business">🏥 &nbsp; ملف المعمل</button><button data-page="settings">⚙ &nbsp; الإعدادات</button></nav><div class="sidefoot">WAFY 0.9<br>تسجيل دخول ومزامنة سحابية تجريبية</div></aside>
@@ -244,6 +255,7 @@ let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=local
 const authGate=document.getElementById('authGate');
 let landingLoginRequested=false;
 let branchInviteCompletionInProgress=false;
+let skipPendingBranchInboxOnce=false;
 const authError=document.getElementById('authError');
 function showAuthError(message){authError.textContent=message;authError.style.display='block'}
 function setAuthStatus(message,type=''){const el=document.getElementById('authCloudStatus');if(!el)return;el.textContent=message;el.className='auth-cloud-status'+(type?' '+type:'')}
@@ -404,6 +416,11 @@ async function handleBranchAdminAction(button){
     return;
    }
    if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم تعيين الموظف.');
+   if(data.acceptance_required===true){
+    status.textContent=data.message||'تم تسجيل الدعوة. يجب على صاحب الحساب قبولها من داخل WAFY قبل تفعيل الصلاحية.';
+    document.getElementById(prefix+'BranchMemberEmail').value='';
+    await loadBranchAdminMembers(businessId,prefix,branchId);return;
+   }
    status.textContent=data.invitation_sent==='unknown'
     ?(data.warning||'تم تعيين الموظف، لكن لم يتأكد إرسال البريد.')
     :data.invitation_sent?'تم إرسال الدعوة وتعيين الدور.':'تم تنفيذ التعيين.';
@@ -449,6 +466,43 @@ function showBranchInviteSetup(){
  document.getElementById('customerPortal').style.display='none';
  document.getElementById('branchStaffPortal').style.display='none';
  document.getElementById('branchInviteSetup').style.display='block';
+}
+async function showPendingBranchInvitations(){
+ const {data,error}=await supabaseClient.rpc('wafy_list_my_branch_invitations');
+ if(error){console.warn('Branch invitation inbox is not available yet:',error.message||error);return false;}
+ const invitations=Array.isArray(data)?data:[];
+ if(!invitations.length)return false;
+ const root=document.getElementById('branchPendingInvitations');
+ const list=document.getElementById('branchPendingInvitationList');
+ const status=document.getElementById('branchPendingInvitationStatus');
+ list.innerHTML=invitations.map(inv=>'<div class="panel" style="margin:12px 0;background:#f8fbfe"><strong>'+safe(inv.business_name)+' · '+safe(inv.branch_name)+'</strong><p>الدور المطلوب: '+(inv.role==='manager'?'مسؤول فرع':'موظف فرع')+'</p><p class="muted">تنتهي الدعوة: '+safe(new Date(inv.expires_at).toLocaleString('ar-EG'))+'</p><button class="primary" type="button" data-accept-branch-invitation="'+safe(inv.invitation_id)+'">قبول الدعوة</button></div>').join('');
+ root.style.display='block';
+ document.querySelector('.app').style.display='none';
+ document.getElementById('wafyLanding').style.display='none';
+ document.getElementById('authGate').style.display='none';
+ document.getElementById('customerPortal').style.display='none';
+ document.getElementById('branchStaffPortal').style.display='none';
+ list.onclick=async event=>{
+  const button=event.target.closest('[data-accept-branch-invitation]');
+  if(!button)return;
+  button.disabled=true;status.textContent='جارٍ التحقق من الدعوة وتفعيل عضويتك...';
+  try{
+   const {data:accepted,error:acceptError}=await supabaseClient.rpc('wafy_accept_branch_invitation',{p_invitation_id:button.dataset.acceptBranchInvitation});
+   if(acceptError)throw acceptError;
+   if(!accepted?.success)throw new Error('لم يؤكد الخادم قبول الدعوة.');
+   localStorage.setItem('wafy_staff_login_mode','branch_staff');
+   status.textContent='تم قبول الدعوة. جارٍ فتح مساحة العمل...';
+   window.location.reload();
+  }catch(e){status.textContent='تعذر قبول الدعوة: '+(e.message||e);button.disabled=false;}
+ };
+ document.getElementById('branchPendingLater').onclick=async()=>{
+  root.style.display='none';
+  status.textContent='';
+  skipPendingBranchInboxOnce=true;
+  await verifyOwner({user:{id:currentUserId}},staffLoginMode);
+ };
+ document.getElementById('branchPendingLogout').onclick=async()=>{await supabaseClient.auth.signOut();window.location.reload();};
+ return true;
 }
 async function loadBranchStaffPortal(){
  const root=document.getElementById('branchStaffPortal');
@@ -511,6 +565,8 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  document.getElementById('wafyLanding').style.display='none';
  document.getElementById('branchInviteSetup').style.display='none';
  currentUserId=session.user.id;
+ if(!skipPendingBranchInboxOnce&&await showPendingBranchInvitations())return;
+ skipPendingBranchInboxOnce=false;
  const {data:admin,error:adminError}=await supabaseClient.from('platform_admins').select('role').eq('user_id',session.user.id).maybeSingle();
  if(adminError){showAuthError('تعذر التحقق من صلاحيات الحساب. راجع سياسات Supabase. التفاصيل: '+adminError.message);authGate.style.display='grid';return}
  const normalizedRole=String(admin?.role||'').trim().toLowerCase().replace(/\s+/g,' ');
@@ -731,6 +787,11 @@ document.getElementById('branchStaffInviteForm').addEventListener('submit',async
    return;
   }
   if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم إرسال الدعوة.');
+  if(data.acceptance_required===true){
+   result.textContent=data.message||'تم تسجيل الدعوة. سيظهر طلب القبول لصاحب الحساب عند دخوله إلى WAFY.';
+   document.getElementById('branchStaffInviteEmail').value='';
+   return;
+  }
   result.textContent=data.invitation_sent==='unknown'
    ?(data.warning||'تم تعيين الموظف للفرع، لكن لم يتأكد إرسال رسالة الدعوة.')
    :data.invitation_sent?'تم إرسال دعوة تفعيل الحساب إلى البريد الإلكتروني.':'تم تنفيذ التعيين.';
@@ -1328,8 +1389,8 @@ async function createPlatformBusiness(){
   if(!requestId){
    requestId=crypto.randomUUID();
    pendingRequests[fingerprint]=requestId;
-   const entries=Object.entries(pendingRequests);
-   if(entries.length>20)pendingRequests=Object.fromEntries(entries.slice(-20));
+   // Keep every unresolved request ID until its result is applied.
+   // Evicting an older pending ID could turn a retry into a duplicate business.
    localStorage.setItem(pendingKey,JSON.stringify(pendingRequests));
   }
   const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{...requestPayload,request_id:requestId}});
