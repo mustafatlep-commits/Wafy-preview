@@ -136,12 +136,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const { error: revokeError } = await adminClient.from("wafy_pending_invitations")
-      .update({ revoked_at: new Date().toISOString() })
-      .eq("invitation_type", "business_owner").eq("email", ownerEmail)
-      .is("accepted_at", null).is("revoked_at", null);
-    if (revokeError) return json(503, { error: "تعذر إلغاء رابط الدعوة السابق بأمان؛ لم يتم إصدار رابط جديد." }, origin);
-
     const invitationId = crypto.randomUUID();
     const token = randomToken();
     const tokenHash = await sha256Hex(token);
@@ -150,13 +144,15 @@ Deno.serve(async (req: Request) => {
       name, category: category || null, phone: phone || null,
       email: businessEmail || null, address: address || null,
     };
-    const { error: insertError } = await adminClient.from("wafy_pending_invitations").insert({
-      id: invitationId, invitation_type: "business_owner", email: ownerEmail,
-      token_hash: tokenHash, invited_by: callerData.user.id,
-      business_id: null, branch_id: null, role: null,
-      requires_password_setup: !targetUser?.emailConfirmed, business_payload: businessPayload, expires_at: expiresAt,
+    const { data: issuedId, error: issueError } = await adminClient.rpc("wafy_issue_pending_invitation", {
+      p_invitation_id: invitationId, p_invitation_type: "business_owner", p_email: ownerEmail,
+      p_token_hash: tokenHash, p_invited_by: callerData.user.id, p_business_id: null,
+      p_branch_id: null, p_role: null, p_requires_password_setup: !targetUser?.emailConfirmed,
+      p_business_payload: businessPayload, p_expires_at: expiresAt,
     });
-    if (insertError) return json(409, { error: "تعذر إنشاء دعوة المالك. قد تكون هناك دعوة أخرى قيد الإصدار؛ حاول مرة أخرى." }, origin);
+    if (issueError || issuedId !== invitationId) {
+      return json(409, { error: "تعذر إصدار دعوة المالك بأمان. لم يتم إلغاء الدعوة السابقة.", invitation_sent: false }, origin);
+    }
 
     const inviteUrl = new URL(appUrl);
     inviteUrl.searchParams.set("wafy_invitation_id", invitationId);
