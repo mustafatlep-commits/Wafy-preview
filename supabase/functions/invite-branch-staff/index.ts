@@ -321,6 +321,8 @@ Deno.serve(async (req: Request) => {
         }
         // Reuse the existing same-role invitation without changing its issuer,
         // role, or expiry; concurrent inviters cannot overwrite one another.
+        pendingInvite = { id: existingPending.id };
+        pendingInviteError = null;
       }
       if (pendingInviteError || !pendingInvite) {
         return json(500, {
