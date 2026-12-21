@@ -192,7 +192,7 @@
 <div class="panel" style="margin-top:15px"><div class="panelhead"><h3>نظرة عامة على المنصة</h3><span class="muted">ملخص مباشر من قاعدة البيانات</span></div><div class="stats"><div class="stat"><div class="label">أنشطة مفعّلة</div><div class="num" id="overviewActiveBusinesses">—</div></div><div class="stat"><div class="label">أنشطة موقوفة</div><div class="num" id="overviewSuspendedBusinesses">—</div></div><div class="stat"><div class="label">مشاركات فعّالة</div><div class="num" id="overviewActiveMembers">—</div></div><div class="stat"><div class="label">تجارب مجانية</div><div class="num" id="overviewTrialSubscriptions">—</div></div></div></div>
 </section><section class="page" id="page-platform-notifications"><div class="welcome"><div><h1>مركز التنبيهات</h1><p>متابعة الحالات التي تحتاج إلى مراجعة أو إجراء داخل المنصة.</p></div><button class="secondary" id="refreshPlatformNotifications" type="button">↻ تحديث التنبيهات</button></div><div class="panel"><div class="panelhead"><h3>التنبيهات الحالية</h3><span class="muted" id="platformNotificationsUpdated">تعتمد على البيانات المتاحة من قاعدة البيانات</span></div><div id="platformNotificationList" class="activity"><div class="empty">جارٍ تحميل التنبيهات...</div></div></div><div class="note">يتم تحديث التنبيهات عند فتح المركز أو تحديث بيانات إدارة المنصة. لا تُرسل إشعارات فورية خارج التطبيق في هذه المرحلة.</div></section><section class="page" id="page-platform-businesses"><div class="welcome"><div><h1>إضافة نشاط جديد</h1><p>إضافة معمل أو صيدلية أو عيادة وربط حساب مالك النشاط.</p></div></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>إضافة نشاط تجاري جديد</h3></div>
 <div class="settingsgrid"><label class="field">اسم النشاط<input id="platformNewName" placeholder="اسم المعمل أو الصيدلية أو العيادة"></label><label class="field">نوع النشاط<input id="platformNewCategory" placeholder="معمل تحاليل / صيدلية / عيادة"></label><label class="field">رقم الهاتف<input id="platformNewPhone" inputmode="tel"></label><label class="field">البريد الإلكتروني<input id="platformNewEmail" type="email"></label><label class="field">العنوان<input id="platformNewAddress"></label><label class="field">البريد الإلكتروني لحساب المالك<input id="platformNewOwnerEmail" type="email" placeholder="owner@example.com" autocomplete="email"></label></div>
-<button class="primary" id="createPlatformBusiness">إنشاء النشاط وربط صاحبه</button><div class="muted" id="platformCreateStatus" style="margin-top:9px">يلزم أن يكون حساب المالك مسجلاً مسبقاً في Supabase Auth.</div></div>
+<button class="primary" id="createPlatformBusiness">إرسال دعوة إنشاء النشاط</button><div class="muted" id="platformCreateStatus" style="margin-top:9px">سيُنشأ النشاط وتُمنح صلاحية المالك بعد قبول الدعوة والتحقق من البريد الإلكتروني.</div></div>
 <div class="panel" id="platformBranchAdminPanel" style="margin-top:15px">
  <div class="panelhead"><h3>إدارة فروع الأنشطة</h3><span class="tag">Super Admin</span></div>
  <p class="muted">اختر نشاطًا لإدارة فروعه وتعيين مسؤولي الفروع والموظفين.</p>
@@ -1412,19 +1412,16 @@ async function createPlatformBusiness(){
  try{
   const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{name,category,phone,email,address,owner_email:ownerEmail}});
   if(error)throw error;
-  if(data?.invitation_sent&&data?.business_created===false){
-   $('platformCreateStatus').textContent=data.warning||'تم قبول إرسال دعوة المالك، لكن لم يكتمل إنشاء النشاط. احتفظ بالبريد وأعد المحاولة بعد معالجة الخطأ.';
-   alert($('platformCreateStatus').textContent);
-   return;
-  }
-  if(!data?.success||!data?.business_id)throw new Error(data?.error||'لم يؤكد الخادم إنشاء النشاط وربط صاحبه.');
-  await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},data.business_id);
+  if(!data?.success)throw new Error(data?.error||'لم يؤكد الخادم إصدار دعوة صاحب النشاط.');
   ['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');
-  $('platformCreateStatus').textContent=data.invitation_sent===true?'تم إنشاء النشاط وإرسال دعوة المالك إلى البريد الإلكتروني.':data.invitation_sent==='unknown'?'تم إنشاء النشاط وربط صاحبه، لكن لم نتمكن من تأكيد وصول رسالة الدعوة.':'تم إنشاء النشاط وربطه بحساب موجود بالفعل؛ يمكن لصاحبه تسجيل الدخول.';
-  await loadPlatformData();
-  alert($('platformCreateStatus').textContent);
+  if(data.share_url){
+   showInvitationShareLink($('platformCreateStatus'),data.share_url,'تم إنشاء رابط آمن لصاحب النشاط. أرسله إلى البريد المدعو فقط؛ لن يُنشأ النشاط أو تُمنح صلاحية المالك قبل قبوله.');
+  }else{
+   $('platformCreateStatus').textContent=data.message||'تم إرسال رسالة التحقق. سيُنشأ النشاط بعد قبول صاحب الحساب للدعوة.';
+  }
+  alert(data.message||'تم إصدار الدعوة. لن يُنشأ النشاط إلا بعد قبولها.');
  }catch(e){$('platformCreateStatus').textContent='تعذر الإنشاء: '+(e.message||e);alert('تعذر إنشاء النشاط: '+(e.message||e));}
- finally{btn.disabled=false;btn.textContent='إنشاء النشاط وربط صاحبه';}
+ finally{btn.disabled=false;btn.textContent='إرسال دعوة إنشاء النشاط';}
 }
 function openModal(id){$(id).classList.add('show')}function closeModal(id){$(id).classList.remove('show')}
 async function addCustomer(){
