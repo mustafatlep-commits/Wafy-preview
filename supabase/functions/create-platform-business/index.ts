@@ -67,6 +67,15 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "هذه العملية متاحة لصاحب المنصة فقط" }, origin);
     }
 
+    // Fail closed until owner invitations use a server-verified, single-use
+    // acceptance record. The current flow creates business ownership before
+    // the invited person proves control of the email/account.
+    return json(503, {
+      error: "دعوات أصحاب الأنشطة متوقفة مؤقتًا حتى اكتمال قبول الدعوة الآمن. لم يتم إنشاء نشاط أو عضوية.",
+      invitation_sent: false,
+      business_created: false,
+      membership_changed: false,
+    }, origin);
 
     const payload = await req.json();
     const name = typeof payload?.name === "string" ? payload.name.trim() : "";
