@@ -190,7 +190,8 @@
   <p>لن تُمنح صلاحية الفرع إلا بعد قبولك الدعوة من حسابك المسجل.</p>
   <div id="branchPendingInvitationList" aria-live="polite"></div>
   <div id="branchPendingInvitationStatus" class="auth-cloud-status" role="status"></div>
-  <button id="branchPendingLogout" class="secondary" type="button" style="width:100%;margin-top:12px">تسجيل الخروج</button>
+  <button id="branchPendingLater" class="secondary" type="button" style="width:100%;margin-top:12px">متابعة إلى حسابي دون قبول الآن</button>
+  <button id="branchPendingLogout" class="secondary" type="button" style="width:100%;margin-top:8px">تسجيل الخروج</button>
  </div></div>
 </div>
 <div id="customerPortal" style="display:none;position:fixed;inset:0;z-index:20001;background:#f3f8fc;overflow:auto;padding:22px"><div style="max-width:620px;margin:25px auto"><div class="panel"><div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">بطاقات الولاء الخاصة بك</small></div></div><div id="customerCardsContent" style="margin-top:20px"></div><button id="customerPortalLogout" class="secondary" style="margin-top:18px">تسجيل الخروج</button></div></div></div>
@@ -492,6 +493,11 @@ async function showPendingBranchInvitations(){
    status.textContent='تم قبول الدعوة. جارٍ فتح مساحة العمل...';
    window.location.reload();
   }catch(e){status.textContent='تعذر قبول الدعوة: '+(e.message||e);button.disabled=false;}
+ };
+ document.getElementById('branchPendingLater').onclick=async()=>{
+  root.style.display='none';
+  status.textContent='';
+  await verifyOwner({user:{id:currentUserId}},staffLoginMode);
  };
  document.getElementById('branchPendingLogout').onclick=async()=>{await supabaseClient.auth.signOut();window.location.reload();};
  return true;
