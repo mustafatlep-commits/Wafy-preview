@@ -1,4 +1,5 @@
 -- Allow the platform administrator to manage point rules for any business.
+BEGIN;
 -- Branch members remain read-only; they use branch-scoped purchase/earn RPCs.
 
 CREATE OR REPLACE FUNCTION public.wafy_save_point_rules(
@@ -65,5 +66,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.wafy_save_point_rules(uuid, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.wafy_save_point_rules(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.wafy_save_point_rules(uuid, jsonb) TO authenticated;
+
+COMMIT;
