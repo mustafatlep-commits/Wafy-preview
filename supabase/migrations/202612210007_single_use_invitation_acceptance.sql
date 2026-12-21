@@ -129,6 +129,51 @@ BEGIN
   END IF;
 
   IF v_invitation.invitation_type = 'branch_staff' THEN
+    -- Re-check that the inviter still has authority at acceptance time.
+    IF NOT (
+      EXISTS (
+        SELECT 1 FROM public.platform_admins pa
+        WHERE pa.user_id = v_invitation.invited_by
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.business_members bm
+        WHERE bm.business_id = v_invitation.business_id
+          AND bm.user_id = v_invitation.invited_by
+          AND bm.is_active = true
+          AND bm.role IN ('owner', 'admin')
+      )
+      OR (
+        v_invitation.role = 'staff'
+        AND EXISTS (
+          SELECT 1 FROM public.branch_members manager
+          WHERE manager.business_id = v_invitation.business_id
+            AND manager.branch_id = v_invitation.branch_id
+            AND manager.user_id = v_invitation.invited_by
+            AND manager.role = 'manager'
+            AND manager.is_active = true
+        )
+      )
+    ) THEN
+      RAISE EXCEPTION 'لم تعد لدى مرسل الدعوة صلاحية إضافة هذا الموظف';
+    END IF;
+
+    IF v_invitation.role = 'manager'
+       AND NOT (
+         EXISTS (
+           SELECT 1 FROM public.platform_admins pa
+           WHERE pa.user_id = v_invitation.invited_by
+         )
+         OR EXISTS (
+           SELECT 1 FROM public.business_members bm
+           WHERE bm.business_id = v_invitation.business_id
+             AND bm.user_id = v_invitation.invited_by
+             AND bm.is_active = true
+             AND bm.role IN ('owner', 'admin')
+         )
+       ) THEN
+      RAISE EXCEPTION 'مسؤول الفرع لا يستطيع دعوة مسؤول فرع آخر';
+    END IF;
+
     IF NOT EXISTS (
       SELECT 1
       FROM public.branches b
@@ -174,6 +219,13 @@ BEGIN
       'branch_id', v_invitation.branch_id,
       'membership_created', true
     );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.platform_admins pa
+    WHERE pa.user_id = v_invitation.invited_by
+  ) THEN
+    RAISE EXCEPTION 'لم تعد لدى مرسل الدعوة صلاحية إنشاء نشاط جديد';
   END IF;
 
   v_name := NULLIF(pg_catalog.btrim(v_invitation.business_payload ->> 'name'), '');
