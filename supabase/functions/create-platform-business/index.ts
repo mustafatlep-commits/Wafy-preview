@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
         data: { wafy_invitation: "business_owner" },
         redirectTo: ownerInviteUrl.toString(),
       });
-      if (inviteError || !invited.user) {
+      if (inviteError || !invited.user || (targetUser && invited.user.id !== targetUser.id)) {
         return json(409, {
           error: "تعذر إرسال دعوة صاحب النشاط عبر Supabase Auth. لم يتم إنشاء النشاط أو تعديل عضويته.",
           invitation_sent: false,
