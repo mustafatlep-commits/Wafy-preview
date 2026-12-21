@@ -75,9 +75,11 @@ Deno.serve(async (req: Request) => {
     const businessEmail = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
     const ownerEmail = typeof payload?.owner_email === "string" ? payload.owner_email.trim().toLowerCase() : "";
     const address = typeof payload?.address === "string" ? payload.address.trim() : "";
+    const requestId = typeof payload?.request_id === "string" ? payload.request_id : "";
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!name || name.length > 120 || category.length > 80 || address.length > 300 ||
+    if (!uuidPattern.test(requestId) || !name || name.length > 120 || category.length > 80 || address.length > 300 ||
       (phone && !/^\d{11}$/.test(phone)) || (businessEmail && (!emailPattern.test(businessEmail) || businessEmail.length > 320)) || !emailPattern.test(ownerEmail) || ownerEmail.length > 320) {
       return json(400, { error: "راجع اسم النشاط وبياناته والبريد الإلكتروني ورقم الهاتف." }, origin);
     }
@@ -131,17 +133,18 @@ Deno.serve(async (req: Request) => {
           invitation_sent: false,
         }, origin);
       }
-      const [businessMemberships, branchMemberships, platformAdmin] = await Promise.all([
-        adminClient.from("business_members").select("id").eq("user_id", targetUser.id).limit(1),
+      // An owner may manage multiple businesses. Request-level idempotency
+      // below prevents a retry from creating another business.
+      const [branchMemberships, platformAdmin] = await Promise.all([
         adminClient.from("branch_members").select("id").eq("user_id", targetUser.id).limit(1),
         adminClient.from("platform_admins").select("user_id").eq("user_id", targetUser.id).limit(1),
       ]);
-      if (businessMemberships.error || branchMemberships.error || platformAdmin.error) {
+      if (branchMemberships.error || platformAdmin.error) {
         return json(500, { error: "تعذر التحقق بأمان من ارتباطات حساب صاحب النشاط." }, origin);
       }
-      if (businessMemberships.data?.length || branchMemberships.data?.length || platformAdmin.data?.length) {
+      if (branchMemberships.data?.length || platformAdmin.data?.length) {
         return json(409, {
-          error: "هذا الحساب المعلق مرتبط بالفعل بعضوية في WAFY. لن يتم إنشاء نشاط مكرر أو تغيير الحساب تلقائيًا.",
+          error: "هذا الحساب المعلق مرتبط بالفعل بدور آخر في WAFY. لن نغيّر صلاحياته تلقائيًا.",
           invitation_sent: false,
         }, origin);
       }
@@ -177,6 +180,7 @@ Deno.serve(async (req: Request) => {
         p_email: businessEmail || null,
         p_address: address || null,
         p_owner_user_id: targetUser.id,
+        p_request_id: requestId,
       },
     );
     if (createError || !created?.success || !created?.business_id) {
@@ -204,6 +208,7 @@ Deno.serve(async (req: Request) => {
       business_id: created.business_id,
       invitation_sent: invitationSent,
       owner_account_exists: !needsInvitation,
+      replayed: created.replayed === true,
     }, origin);
   } catch (_error) {
     return json(400, { error: "تعذر معالجة طلب إنشاء النشاط." }, origin);
