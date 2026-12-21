@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
       id: invitationId, invitation_type: "business_owner", email: ownerEmail,
       token_hash: tokenHash, invited_by: callerData.user.id,
       business_id: null, branch_id: null, role: null,
-      business_payload: businessPayload, expires_at: expiresAt,
+      requires_password_setup: !targetUser?.emailConfirmed, business_payload: businessPayload, expires_at: expiresAt,
     });
     if (insertError) return json(409, { error: "تعذر إنشاء دعوة المالك. قد تكون هناك دعوة أخرى قيد الإصدار؛ حاول مرة أخرى." }, origin);
 
@@ -176,7 +176,6 @@ Deno.serve(async (req: Request) => {
       }, origin);
     }
 
-    inviteUrl.searchParams.set("wafy_set_password", "1");
     const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
       data: { wafy_invitation: "business_owner" },
       redirectTo: inviteUrl.toString(),
