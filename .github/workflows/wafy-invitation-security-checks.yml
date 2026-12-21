@@ -139,7 +139,7 @@ jobs:
                   raise SystemExit(f"Invitation migration is missing {required}")
 
           acceptance_call = app.find("functions.invoke('accept-wafy-invitation'")
-          password_update = app.find("auth.updateUser({password})")
+          password_update = app.find("auth.updateUser({password")
           if acceptance_call < 0 or password_update < 0 or acceptance_call > password_update:
               raise SystemExit("New-account UI must accept the invitation before updating the password")
           for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation", "wafy_password_setup_pending", "localStorage.setItem('wafy_password_setup_pending','1')", "resetPasswordForEmail"]:
