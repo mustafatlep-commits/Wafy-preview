@@ -8,6 +8,7 @@ on:
       - fix/invitation-cleanup-rate-limits
       - fix/platform-create-business-owner-id
       - fix/ledger-write-hardening
+      - fix/active-customer-loyalty-read
   push:
     branches:
       - feature/branch-staff-foundation
