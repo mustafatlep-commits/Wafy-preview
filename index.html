@@ -1319,7 +1319,20 @@ async function createPlatformBusiness(){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)){alert('البريد الإلكتروني لحساب المالك غير صحيح.');return}
  const btn=$('createPlatformBusiness');btn.disabled=true;btn.textContent='جارٍ إنشاء النشاط وتجهيز دعوة المالك...';
  try{
-  const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{name,category,phone,email,address,owner_email:ownerEmail}});
+  const requestPayload={name,category,phone,email,address,owner_email:ownerEmail};
+  const fingerprint=JSON.stringify(requestPayload);
+  const pendingKey='wafy_platform_business_pending_v1';
+  let pendingRequests={};
+  try{pendingRequests=JSON.parse(localStorage.getItem(pendingKey)||'{}')||{};}catch(_e){pendingRequests={};}
+  let requestId=pendingRequests[fingerprint];
+  if(!requestId){
+   requestId=crypto.randomUUID();
+   pendingRequests[fingerprint]=requestId;
+   const entries=Object.entries(pendingRequests);
+   if(entries.length>20)pendingRequests=Object.fromEntries(entries.slice(-20));
+   localStorage.setItem(pendingKey,JSON.stringify(pendingRequests));
+  }
+  const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{...requestPayload,request_id:requestId}});
   if(error)throw error;
   if(data?.invitation_sent&&data?.business_created===false){
    $('platformCreateStatus').textContent=data.warning||'تم قبول إرسال دعوة المالك، لكن لم يكتمل إنشاء النشاط. احتفظ بالبريد وأعد المحاولة بعد معالجة الخطأ.';
@@ -1327,7 +1340,14 @@ async function createPlatformBusiness(){
    return;
   }
   if(!data?.success||!data?.business_id)throw new Error(data?.error||'لم يؤكد الخادم إنشاء النشاط وربط صاحبه.');
-  await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},data.business_id);
+  if(data.replayed!==true)await logPlatformAction('business.created',{business_name:name,category:category||null,owner_email:ownerEmail},data.business_id);
+  if(data.invitation_pending===true&&data.invitation_sent===false){
+   $('platformCreateStatus').textContent=data.warning||'تم إنشاء النشاط وربط صاحبه، لكن دعوة المالك ما زالت معلقة. أعد المحاولة بنفس البيانات لإرسال الدعوة دون إنشاء نشاط مكرر.';
+   alert($('platformCreateStatus').textContent);
+   return;
+  }
+  delete pendingRequests[fingerprint];
+  localStorage.setItem(pendingKey,JSON.stringify(pendingRequests));
   ['platformNewName','platformNewCategory','platformNewPhone','platformNewEmail','platformNewAddress','platformNewOwnerEmail'].forEach(id=>$(id).value='');
   $('platformCreateStatus').textContent=data.invitation_sent===true?'تم إنشاء النشاط وإرسال دعوة المالك إلى البريد الإلكتروني.':data.invitation_sent==='unknown'?'تم إنشاء النشاط وربط صاحبه، لكن لم نتمكن من تأكيد وصول رسالة الدعوة.':'تم إنشاء النشاط وربطه بحساب موجود بالفعل؛ يمكن لصاحبه تسجيل الدخول.';
   await loadPlatformData();

@@ -75,22 +75,15 @@ Deno.serve(async (req: Request) => {
     const businessEmail = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
     const ownerEmail = typeof payload?.owner_email === "string" ? payload.owner_email.trim().toLowerCase() : "";
     const address = typeof payload?.address === "string" ? payload.address.trim() : "";
+    const requestId = typeof payload?.request_id === "string" ? payload.request_id : "";
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!name || name.length > 120 || category.length > 80 || address.length > 300 ||
+    if (!uuidPattern.test(requestId) || !name || name.length > 120 || category.length > 80 || address.length > 300 ||
       (phone && !/^\d{11}$/.test(phone)) || (businessEmail && (!emailPattern.test(businessEmail) || businessEmail.length > 320)) || !emailPattern.test(ownerEmail) || ownerEmail.length > 320) {
       return json(400, { error: "راجع اسم النشاط وبياناته والبريد الإلكتروني ورقم الهاتف." }, origin);
     }
 
-
-    // Persistent server-side throttles: 3 business-owner invitations per
-    // platform admin/hour and 3 attempts for the same email/hour.
-    if (!await consumeInviteLimit("business_owner_inviter", callerData.user.id, 3)) {
-      return json(429, { error: "تم تجاوز حد دعوات أصحاب الأنشطة. حاول لاحقًا." }, origin);
-    }
-    if (!await consumeInviteLimit("business_owner_target", ownerEmail, 3)) {
-      return json(429, { error: "تم إرسال عدد كبير من الدعوات لهذا البريد. حاول لاحقًا." }, origin);
-    }
 
     // Resolve the owner account. Fail closed if the Auth directory cannot be
     // completely searched; never create a second account based on a partial scan.
@@ -131,17 +124,18 @@ Deno.serve(async (req: Request) => {
           invitation_sent: false,
         }, origin);
       }
-      const [businessMemberships, branchMemberships, platformAdmin] = await Promise.all([
-        adminClient.from("business_members").select("id").eq("user_id", targetUser.id).limit(1),
+      // An owner may manage multiple businesses. Request-level idempotency
+      // below prevents a retry from creating another business.
+      const [branchMemberships, platformAdmin] = await Promise.all([
         adminClient.from("branch_members").select("id").eq("user_id", targetUser.id).limit(1),
         adminClient.from("platform_admins").select("user_id").eq("user_id", targetUser.id).limit(1),
       ]);
-      if (businessMemberships.error || branchMemberships.error || platformAdmin.error) {
+      if (branchMemberships.error || platformAdmin.error) {
         return json(500, { error: "تعذر التحقق بأمان من ارتباطات حساب صاحب النشاط." }, origin);
       }
-      if (businessMemberships.data?.length || branchMemberships.data?.length || platformAdmin.data?.length) {
+      if (branchMemberships.data?.length || platformAdmin.data?.length) {
         return json(409, {
-          error: "هذا الحساب المعلق مرتبط بالفعل بعضوية في WAFY. لن يتم إنشاء نشاط مكرر أو تغيير الحساب تلقائيًا.",
+          error: "هذا الحساب المعلق مرتبط بالفعل بدور آخر في WAFY. لن نغيّر صلاحياته تلقائيًا.",
           invitation_sent: false,
         }, origin);
       }
@@ -150,12 +144,19 @@ Deno.serve(async (req: Request) => {
 
     const ownerInviteUrl = new URL(APP_URL);
     ownerInviteUrl.searchParams.set("wafy_flow", "business_owner_invite");
-    if (!targetUser || resendExistingPendingInvite) {
+    if (!targetUser) {
+      // Apply invitation limits only when an email will actually be sent.
+      if (!await consumeInviteLimit("business_owner_inviter", callerData.user.id, 3)) {
+        return json(429, { error: "تم تجاوز حد دعوات أصحاب الأنشطة. حاول لاحقًا." }, origin);
+      }
+      if (!await consumeInviteLimit("business_owner_target", ownerEmail, 3)) {
+        return json(429, { error: "تم إرسال عدد كبير من الدعوات لهذا البريد. حاول لاحقًا." }, origin);
+      }
       const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
         data: { wafy_invitation: "business_owner" },
         redirectTo: ownerInviteUrl.toString(),
       });
-      if (inviteError || !invited.user || (targetUser && invited.user.id !== targetUser.id)) {
+      if (inviteError || !invited.user) {
         return json(409, {
           error: "تعذر إرسال دعوة صاحب النشاط عبر Supabase Auth. لم يتم إنشاء النشاط أو تعديل عضويته.",
           invitation_sent: false,
@@ -177,6 +178,7 @@ Deno.serve(async (req: Request) => {
         p_email: businessEmail || null,
         p_address: address || null,
         p_owner_user_id: targetUser.id,
+        p_request_id: requestId,
       },
     );
     if (createError || !created?.success || !created?.business_id) {
@@ -196,14 +198,58 @@ Deno.serve(async (req: Request) => {
       }, origin);
     }
 
-    // Invitation was sent through the Auth Admin API before creating the
-    // business. If the database call fails, retain the invited account; a retry
-    // can safely resend the invitation to the same unlinked WAFY pending account.
+    // For an existing pending WAFY owner, commit or recover the business
+    // first, then resend the invitation. A mail-provider/Auth error can no
+    // longer hide a successfully created business from the retry path.
+    if (resendExistingPendingInvite) {
+      // The business may already be committed. If the retry limit is reached,
+      // report that durable success and keep the same request ID for recovery.
+      let resendAllowed = false;
+      try {
+        const inviterAllowed = await consumeInviteLimit("business_owner_inviter", callerData.user.id, 3);
+        const targetAllowed = inviterAllowed
+          ? await consumeInviteLimit("business_owner_target", ownerEmail, 3)
+          : false;
+        resendAllowed = inviterAllowed && targetAllowed;
+      } catch (_rateLimitError) {
+        resendAllowed = false;
+      }
+      if (!resendAllowed) {
+        return json(200, {
+          success: true,
+          business_created: true,
+          business_id: created.business_id,
+          invitation_sent: false,
+          invitation_pending: true,
+          replayed: created.replayed === true,
+          warning: "تم إنشاء النشاط وربط صاحبه بالفعل، لكن تعذر إرسال الدعوة الآن بسبب حد المحاولات أو تعذر خدمة الحماية. أعد المحاولة لاحقًا بنفس البيانات؛ لن يُنشأ نشاط مكرر.",
+        }, origin);
+      }
+      const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(ownerEmail, {
+        data: { wafy_invitation: "business_owner" },
+        redirectTo: ownerInviteUrl.toString(),
+      });
+      if (inviteError || !invited.user || invited.user.id !== targetUser.id) {
+        return json(200, {
+          success: true,
+          business_created: true,
+          business_id: created.business_id,
+          invitation_sent: false,
+          invitation_pending: true,
+          replayed: created.replayed === true,
+          warning: "تم إنشاء النشاط وربط صاحبه بالفعل، لكن تعذرت إعادة إرسال الدعوة. أعد المحاولة بنفس البيانات بعد مراجعة إعدادات البريد؛ لن يتم إنشاء نشاط آخر.",
+        }, origin);
+      }
+      invitationSent = true;
+    }
+
     return json(200, {
       success: true,
       business_id: created.business_id,
       invitation_sent: invitationSent,
+      invitation_pending: needsInvitation && !invitationSent,
       owner_account_exists: !needsInvitation,
+      replayed: created.replayed === true,
     }, origin);
   } catch (_error) {
     return json(400, { error: "تعذر معالجة طلب إنشاء النشاط." }, origin);
