@@ -194,7 +194,8 @@ Deno.serve(async (req: Request) => {
         p_invitation_id: invitationId, p_actor_id: caller.id,
       });
       if (activationError || activated !== true) {
-        await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+        await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
+        .is("accepted_at", null).is("delivery_confirmed_at", null);
         return json(503, { error: "تعذر تفعيل رابط الدعوة. لم تتغير العضوية؛ أعد إصدار الدعوة بعد مراجعة الصلاحيات." }, origin);
       }
       inviteUrl.search = "";
@@ -216,7 +217,8 @@ Deno.serve(async (req: Request) => {
     });
     if (inviteError || !invited.user || (invited.user.email ?? "").toLowerCase() !== email || (targetUser && invited.user.id !== targetUser.id)) {
       await adminClient.from("wafy_pending_invitations")
-        .update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+        .update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
+        .is("accepted_at", null).is("delivery_confirmed_at", null);
       return json(409, {
         error: "تعذر إرسال رسالة تفعيل الحساب من Supabase Auth. لم تُمنح أي عضوية، وأُلغي رابط الدعوة.",
         invitation_sent: false, membership_changed: false,
@@ -226,7 +228,8 @@ Deno.serve(async (req: Request) => {
       p_invitation_id: invitationId, p_actor_id: caller.id,
     });
     if (activationError || activated !== true) {
-      await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
+      await adminClient.from("wafy_pending_invitations").update({ revoked_at: new Date().toISOString() }).eq("id", invitationId)
+        .is("accepted_at", null).is("delivery_confirmed_at", null);
       return json(503, { error: "وصلت رسالة الدعوة لكن تعذر تفعيل الرابط بأمان. أعد إصدار الدعوة بعد مراجعة الصلاحيات.", invitation_sent: true }, origin);
     }
     return json(200, {
