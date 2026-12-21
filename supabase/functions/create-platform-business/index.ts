@@ -175,7 +175,7 @@ Deno.serve(async (req: Request) => {
       data: { wafy_invitation: "business_owner" },
       redirectTo: inviteUrl.toString(),
     });
-    if (inviteError || !invited.user || (targetUser && invited.user.id !== targetUser.id)) {
+    if (inviteError || !invited.user || (invited.user.email ?? "").toLowerCase() !== email || (targetUser && invited.user.id !== targetUser.id)) {
       await adminClient.from("wafy_pending_invitations")
         .update({ revoked_at: new Date().toISOString() }).eq("id", invitationId);
       return json(409, {
