@@ -299,11 +299,12 @@ Deno.serve(async (req: Request) => {
     if (resendExistingPendingInvite) {
       const inviteUrl = new URL(inviteBaseUrl.toString());
       inviteUrl.searchParams.set("wafy_flow", "branch_invite");
-      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+      const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
         data: { wafy_invitation: "branch_staff" },
         redirectTo: inviteUrl.toString(),
       });
-      if (inviteError) {
+      const invitedUserMatchesTarget = Boolean(invited?.user?.id && invited.user.id === targetUser.id);
+      if (inviteError || !invitedUserMatchesTarget) {
         return json(409, {
           error: "Supabase Auth could not resend the pending branch invitation. No membership changes were made.",
           invitation_sent: false,
