@@ -427,11 +427,11 @@ function getAuthCallbackParams(){
  return {hash,query};
 }
 function getWafyInvitationParams(){
- const {query}=getAuthCallbackParams();
+ const {hash,query}=getAuthCallbackParams();
  return {
-  id:query.get('wafy_invitation_id')||'',
-  token:query.get('wafy_invitation_token')||'',
-  kind:query.get('wafy_invitation_kind')||'',
+  id:query.get('wafy_invitation_id')||hash.get('wafy_invitation_id')||'',
+  token:query.get('wafy_invitation_token')||hash.get('wafy_invitation_token')||'',
+  kind:query.get('wafy_invitation_kind')||hash.get('wafy_invitation_kind')||'',
   setPassword:query.get('wafy_set_password')==='1'
  };
 }
