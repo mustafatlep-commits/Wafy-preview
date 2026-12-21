@@ -149,10 +149,20 @@ BEGIN
     pg_catalog.hashtext(v_user_id::text)
   );
 
+  -- Do not overwrite a membership that may have been created or changed
+  -- after the invitation was issued. A concurrent assignment must be
+  -- reconciled by an authorized manager instead of silently changing roles.
+  IF EXISTS (
+    SELECT 1 FROM public.branch_members bm
+    WHERE bm.branch_id=v_invitation.branch_id
+      AND bm.business_id=v_invitation.business_id
+      AND bm.user_id=v_user_id
+  ) THEN
+    RAISE EXCEPTION 'لديك عضوية حالية في هذا الفرع؛ اطلب من المسؤول مراجعة الدور الحالي';
+  END IF;
+
   INSERT INTO public.branch_members(business_id,branch_id,user_id,role,is_active)
   VALUES(v_invitation.business_id,v_invitation.branch_id,v_user_id,v_invitation.role,true)
-  ON CONFLICT(branch_id,user_id)
-  DO UPDATE SET role=EXCLUDED.role,is_active=true
   RETURNING id INTO v_member_id;
 
   UPDATE public.wafy_branch_invitations
