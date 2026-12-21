@@ -38,7 +38,16 @@ ON public.loyalty_accounts
 FOR SELECT TO authenticated
 USING (
   public.has_business_role(business_id, ARRAY['owner', 'admin']::text[])
-  OR public.wafy_is_branch_business_member(business_id)
+  OR (
+    public.wafy_is_branch_business_member(business_id)
+    AND EXISTS (
+      SELECT 1
+      FROM public.customers c
+      WHERE c.id = loyalty_accounts.customer_id
+        AND c.business_id = loyalty_accounts.business_id
+        AND c.archived_at IS NULL
+    )
+  )
 );
 
 -- The existing client sync may create a missing loyalty account, but it may
