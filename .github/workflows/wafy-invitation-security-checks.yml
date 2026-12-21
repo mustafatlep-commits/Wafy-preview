@@ -12,6 +12,7 @@ on:
       - fix/platform-admin-point-rules
       - fix/guard-owner-cloud-sync
       - fix/secure-branch-membership-assignment
+      - fix/idempotent-loyalty-operations
   push:
     branches:
       - feature/branch-staff-foundation
@@ -20,6 +21,7 @@ on:
       - fix/secure-branch-membership-assignment
       - fix/idempotent-loyalty-operations
 
+      - fix/loyalty-retry-recovery
 jobs:
   app-js-syntax:
     runs-on: ubuntu-latest
