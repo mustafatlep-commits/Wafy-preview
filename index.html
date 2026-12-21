@@ -1389,8 +1389,8 @@ async function createPlatformBusiness(){
   if(!requestId){
    requestId=crypto.randomUUID();
    pendingRequests[fingerprint]=requestId;
-   const entries=Object.entries(pendingRequests);
-   if(entries.length>20)pendingRequests=Object.fromEntries(entries.slice(-20));
+   // Keep every unresolved request ID until its result is applied.
+   // Evicting an older pending ID could turn a retry into a duplicate business.
    localStorage.setItem(pendingKey,JSON.stringify(pendingRequests));
   }
   const {data,error}=await supabaseClient.functions.invoke('create-platform-business',{body:{...requestPayload,request_id:requestId}});
