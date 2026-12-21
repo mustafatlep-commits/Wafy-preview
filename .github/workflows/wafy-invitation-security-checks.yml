@@ -22,6 +22,7 @@ on:
       - fix/idempotent-loyalty-operations
 
       - fix/loyalty-retry-recovery
+      - fix/auth-invitation-lifecycle
 jobs:
   app-js-syntax:
     runs-on: ubuntu-latest
