@@ -9,10 +9,12 @@ on:
       - fix/platform-create-business-owner-id
       - fix/ledger-write-hardening
       - fix/active-customer-loyalty-read
+      - fix/guard-owner-cloud-sync
   push:
     branches:
       - feature/branch-staff-foundation
       - fix/ledger-write-hardening
+      - fix/platform-admin-point-rules
 
 jobs:
   edge-types:
@@ -46,6 +48,7 @@ jobs:
               Path("supabase/migrations/202612210001_invitation_rate_limits.sql"),
               Path("supabase/migrations/202612210002_platform_create_business_owner_id.sql"),
               Path("supabase/migrations/202612210003_branch_ledger_write_hardening.sql"),
+              Path("supabase/migrations/202612210004_platform_admin_point_rules.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
