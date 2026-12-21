@@ -265,8 +265,8 @@ Deno.serve(async (req: Request) => {
       .from("branch_members")
       .select("branch_id")
       .eq("business_id", branch.business_id)
+      .eq("branch_id", branchId)
       .eq("user_id", targetUser.id)
-      .limit(1)
       .maybeSingle();
     if (existingBusinessBranchMembershipError) {
       return json(500, { error: "Could not verify the invited account's existing branch access", invitation_sent: invitationSent }, origin);
@@ -276,9 +276,71 @@ Deno.serve(async (req: Request) => {
     // already a branch member of this same business. This preserves the
     // one-account/multiple-branches model without silently enrolling strangers.
     if (targetIsConfirmed && !existingBusinessBranchMembership) {
-      return json(409, {
-        error: "هذا البريد مرتبط بحساب WAFY مؤكد لكنه ليس عضوًا في هذا النشاط. لم تُرسل دعوة ولم تُمنح أي صلاحية؛ يلزم إكمال مسار قبول الحسابات الحالية قبل إضافته.",
+      // Existing confirmed WAFY users accept branch access from their own
+      // authenticated session. Never attach them directly from an inviter's
+      // service-role request.
+      const { error: expireOldInvitationError } = await adminClient
+        .from("wafy_branch_invitations")
+        .update({ status: "expired" })
+        .eq("branch_id", branchId)
+        .eq("user_id", targetUser.id)
+        .eq("status", "pending")
+        .lte("expires_at", new Date().toISOString());
+      if (expireOldInvitationError) {
+        return json(500, { error: "تعذر إغلاق الدعوة المنتهية قبل إنشاء دعوة جديدة.", invitation_sent: false }, origin);
+      }
+      const invitationPayload = {
+        business_id: branch.business_id,
+        branch_id: branchId,
+        user_id: targetUser.id,
+        invited_email: email,
+        role: requestedRole,
+        invited_by: caller.id,
+        status: "pending",
+        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        accepted_at: null,
+      };
+      let { data: pendingInvite, error: pendingInviteError } = await adminClient
+        .from("wafy_branch_invitations")
+        .insert(invitationPayload)
+        .select("id")
+        .single();
+      // A concurrent request may have inserted the pending invitation first.
+      // Reuse only that still-pending row; never overwrite accepted history.
+      if (pendingInviteError) {
+        const { data: existingPending, error: existingPendingError } = await adminClient
+          .from("wafy_branch_invitations")
+          .select("id")
+          .eq("branch_id", branchId)
+          .eq("user_id", targetUser.id)
+          .eq("status", "pending")
+          .gt("expires_at", new Date().toISOString())
+          .maybeSingle();
+        if (existingPendingError || !existingPending) {
+          return json(409, { error: "تعذر إنشاء دعوة جديدة؛ قد توجد دعوة سابقة أو تعارض متزامن.", invitation_sent: false }, origin);
+        }
+        const updated = await adminClient.from("wafy_branch_invitations")
+          .update({ role: requestedRole, invited_by: caller.id, invited_email: email,
+            expires_at: invitationPayload.expires_at })
+          .eq("id", existingPending.id)
+          .eq("status", "pending")
+          .select("id").single();
+        pendingInvite = updated.data;
+        pendingInviteError = updated.error;
+      }
+      if (pendingInviteError || !pendingInvite) {
+        return json(500, {
+          error: "تعذر حفظ دعوة الحساب الحالي. لم تُمنح أي صلاحية.",
+          invitation_sent: false,
+        }, origin);
+      }
+      return json(200, {
+        success: true,
         invitation_sent: false,
+        invitation_pending: true,
+        acceptance_required: true,
+        invitation_id: pendingInvite.id,
+        message: "تم تسجيل الدعوة. سيجد صاحب الحساب الدعوة داخل WAFY ويحتاج إلى قبولها بنفسه قبل تفعيل صلاحية الفرع.",
       }, origin);
     }
     const { data: previousMembership, error: previousMembershipError } = await adminClient
