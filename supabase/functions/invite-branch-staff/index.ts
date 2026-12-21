@@ -208,9 +208,11 @@ Deno.serve(async (req: Request) => {
     let invitationSent = false;
     let invitationNeeded = !targetIsConfirmed;
 
-    // A previous WAFY version could leave an unconfirmed account by calling
-    // createUser() before inviteUserByEmail(). Replace only the known WAFY
-    // orphan after confirming it has no known WAFY references.
+    // Existing unconfirmed WAFY branch accounts are never deleted. Once the
+    // caller's requested business/branch access checks pass below, resend using
+    // Auth's invite endpoint; if the deployed Auth version rejects it, fail
+    // without changing the existing account or membership.
+    let resendExistingPendingInvite = false;
     if (targetUser && !targetIsConfirmed) {
       if (targetUser.user_metadata?.wafy_invitation !== "branch_staff") {
         return json(409, {
@@ -218,29 +220,7 @@ Deno.serve(async (req: Request) => {
           invitation_sent: false,
         }, origin);
       }
-      const [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows] = await Promise.all([
-        adminClient.from("business_members").select("id").eq("user_id", targetUser.id).limit(1),
-        adminClient.from("branch_members").select("id").eq("user_id", targetUser.id).limit(1),
-        adminClient.from("platform_admins").select("user_id").eq("user_id", targetUser.id).limit(1),
-        adminClient.from("audit_logs").select("id").eq("user_id", targetUser.id).limit(1),
-        adminClient.from("point_transactions").select("id").eq("created_by", targetUser.id).limit(1),
-        adminClient.from("reward_redemptions").select("id").eq("created_by", targetUser.id).limit(1),
-      ]);
-      const referenceChecks = [businessMemberships, branchMemberships, platformAdmin, auditRows, pointRows, redemptionRows];
-      if (referenceChecks.some((result) => result.error)) {
-        return json(500, { error: "Could not safely inspect all known WAFY references for the pending account" }, origin);
-      }
-      if (referenceChecks.some((result) => result.data?.length)) {
-        return json(409, {
-          error: "This pending account is already referenced by WAFY data. It will not be deleted; resolve its existing invitation safely first.",
-          invitation_sent: false,
-        }, origin);
-      }
-      const { error: deleteError } = await adminClient.auth.admin.deleteUser(targetUser.id);
-      if (deleteError) {
-        return json(409, { error: "Could not safely replace the incomplete WAFY invitation" }, origin);
-      }
-      targetUser = null;
+      resendExistingPendingInvite = true;
     }
 
     if (!targetUser) {
@@ -316,9 +296,24 @@ Deno.serve(async (req: Request) => {
       return json(403, { error: "Branch managers cannot modify another branch manager", invitation_sent: invitationSent }, origin);
     }
 
-    // Supabase Auth invitation has already been sent for newly invited users.
-    // The caller and branch permissions were checked before sending. Auth has
-    // already sent the invite; now commit the exact branch assignment.
+    if (resendExistingPendingInvite) {
+      const inviteUrl = new URL(inviteBaseUrl.toString());
+      inviteUrl.searchParams.set("wafy_flow", "branch_invite");
+      const { error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+        data: { wafy_invitation: "branch_staff" },
+        redirectTo: inviteUrl.toString(),
+      });
+      if (inviteError) {
+        return json(409, {
+          error: "Supabase Auth could not resend the pending branch invitation. No membership changes were made.",
+          invitation_sent: false,
+        }, origin);
+      }
+      invitationSent = true;
+    }
+
+    // Supabase Auth accepted the invitation request before the exact branch
+    // assignment is committed. If assignment fails, keep the Auth account.
     // Use the server-side service-role client so the browser-callable membership
     // RPC can remain update-only and cannot be abused to enroll arbitrary users.
     const { data: assignedMembership, error: assignmentError } = await adminClient
