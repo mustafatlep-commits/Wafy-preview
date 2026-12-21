@@ -1,0 +1,199 @@
+name: WAFY invitation and migration checks
+# Validate invitation issuance, identity-bound acceptance, and no pre-acceptance grants.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feature/branch-staff-foundation
+      - fix/invitation-cleanup-rate-limits
+      - fix/platform-create-business-owner-id
+      - fix/ledger-write-hardening
+      - fix/active-customer-loyalty-read
+      - fix/platform-admin-point-rules
+      - fix/guard-owner-cloud-sync
+      - fix/secure-branch-membership-assignment
+      - fix/idempotent-loyalty-operations
+      - fix/loyalty-retry-recovery
+      - fix/auth-invitation-lifecycle
+      - fix/require-branch-invitation-consent
+      - security/fail-closed-unverified-invitations
+      - security/single-use-invitation-acceptance
+      - security/invitation-issuance-and-acceptance-ui
+      - feature/pending-invitation-management
+      - security/atomic-invitation-revocation
+      - security/atomic-invitation-issuance-and-role-locks
+      - security/invitation-delivery-recovery-hardening
+  push:
+    branches:
+      - feature/branch-staff-foundation
+      - fix/ledger-write-hardening
+      - fix/platform-admin-point-rules
+      - fix/secure-branch-membership-assignment
+      - fix/idempotent-loyalty-operations
+      - fix/loyalty-retry-recovery
+      - fix/auth-invitation-lifecycle
+      - fix/require-branch-invitation-consent
+      - security/fail-closed-unverified-invitations
+      - security/single-use-invitation-acceptance
+      - security/invitation-issuance-and-acceptance-ui
+      - feature/pending-invitation-management
+      - security/atomic-invitation-issuance-and-role-locks
+      - security/invitation-delivery-recovery-hardening
+
+jobs:
+  app-js-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax-check inline application scripts
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class InlineScripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.current = None
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.current = (attrs.get("type", "").lower(), "src" in attrs, [])
+
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current[2].append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.current is not None:
+                      kind, external, chunks = self.current
+                      if not external and kind in ("", "text/javascript", "application/javascript", "module"):
+                          source = "".join(chunks).strip()
+                          if source:
+                              self.scripts.append((kind, source))
+                      self.current = None
+
+          parser = InlineScripts()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline application scripts found")
+          with tempfile.TemporaryDirectory() as directory:
+              for index, (kind, source) in enumerate(parser.scripts):
+                  suffix = ".mjs" if kind == "module" else ".js"
+                  path = Path(directory) / f"inline-{index}{suffix}"
+                  path.write_text(source, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(path)], check=True)
+                  print(f"JavaScript syntax OK: inline script {index + 1}")
+          PY
+
+  edge-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check WAFY Edge Functions
+        run: |
+          deno check supabase/functions/invite-branch-staff/index.ts
+          deno check supabase/functions/create-platform-business/index.ts
+          deno check supabase/functions/accept-wafy-invitation/index.ts
+          deno check supabase/functions/manage-wafy-invitations/index.ts
+      - name: Assert invitation issuance and acceptance invariants
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          branch = Path("supabase/functions/invite-branch-staff/index.ts").read_text(encoding="utf-8")
+          owner = Path("supabase/functions/create-platform-business/index.ts").read_text(encoding="utf-8")
+          accept = Path("supabase/functions/accept-wafy-invitation/index.ts").read_text(encoding="utf-8")
+          migration = Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql").read_text(encoding="utf-8")
+          app = Path("index.html").read_text(encoding="utf-8")
+          management = Path("supabase/functions/manage-wafy-invitations/index.ts").read_text(encoding="utf-8")
+
+          for label, source in [("branch", branch), ("owner", owner)]:
+              for forbidden in ["createUser(", '.from("branch_members").upsert', "wafy_platform_create_business"]:
+                  if forbidden in source:
+                      raise SystemExit(f"{label} issuer performs a pre-acceptance grant: {forbidden}")
+              for required in ['wafy_issue_pending_invitation', 'wafy_activate_pending_invitation', "crypto.subtle.digest", "wafy_consume_invitation_rate_limit", "inviteUserByEmail", "requires_password_setup"]:
+                  if required not in source:
+                      raise SystemExit(f"{label} issuer is missing {required}")
+
+          if '.from("wafy_pending_invitations").insert' in branch or '.from("wafy_pending_invitations").insert' in owner or '.from("wafy_pending_invitations").update' in branch or '.from("wafy_pending_invitations").update' in owner:
+              raise SystemExit("Invitation issuance must use the atomic database RPC")
+          if '.from("businesses").insert' in owner or '.from("business_members").insert' in owner:
+              raise SystemExit("Owner issuer must not create a business or membership before acceptance")
+          if '.from("branch_members").insert' in branch or '.from("branch_members").upsert' in branch:
+              raise SystemExit("Branch issuer must not create branch membership before acceptance")
+
+          for required in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "p_invitation_id", "wafy_accept_pending_invitation", "updateUserById", "wafy_password_setup_pending"]:
+              if required not in accept:
+                  raise SystemExit(f"Acceptance endpoint is missing {required}")
+          for required in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "p_invitation_id uuid", "p_user_id IS NULL", "p_token_hash !~ '^[0-9a-f]{64}$'", "requires_password_setup boolean NOT NULL DEFAULT false", "wafy_pending_branch_invitation_unique", "wafy_pending_owner_invitation_unique", "TO service_role"]:
+              if required not in migration:
+                  raise SystemExit(f"Invitation migration is missing {required}")
+
+          acceptance_call = app.find("functions.invoke('accept-wafy-invitation'")
+          password_update = app.find("auth.updateUser({password")
+          if acceptance_call < 0 or password_update < 0 or acceptance_call > password_update:
+              raise SystemExit("New-account UI must accept the invitation before updating the password")
+          for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation", "wafy_password_setup_pending", "localStorage.setItem('wafy_password_setup_pending','1')", "resetPasswordForEmail"]:
+              if required not in app:
+                  raise SystemExit(f"Invitation UI is missing {required}")
+          if "sessionStorage.setItem('wafy_password_setup_pending'" in app or "sessionStorage.getItem('wafy_password_setup_pending'" in app:
+              raise SystemExit("Invitation password setup must survive tab closure")
+          if "invite.setPassword" in app or "wafy_set_password" in app:
+              raise SystemExit("Password setup must be driven by the server-side invitation record, not URL flags")
+
+          for required in ['auth.getUser()', '"list_branch"', '"list_owner"', '"revoke"', 'accepted_at', 'revoked_at', 'platform_admins', 'branch_members', 'delivery_confirmed_at', 'branch.is_active']:
+              if required not in management:
+                  raise SystemExit(f"Invitation management endpoint is missing {required}")
+          if '.from("wafy_pending_invitations")' not in management or 'wafy_revoke_pending_invitation' not in management:
+              raise SystemExit("Invitation management must use the atomic server-side revocation RPC")
+          revoke_migration = Path("supabase/migrations/202612210008_atomic_invitation_revocation.sql").read_text(encoding="utf-8")
+          for required in ["FOR UPDATE", "auth.role()", "service_role", "platform_admins", "business_members", "branch_members", "accepted_at", "revoked_at"]:
+              if required not in revoke_migration:
+                  raise SystemExit(f"Atomic revocation migration is missing {required}")
+          delivery = Path("supabase/migrations/202612210010_invitation_delivery_recovery.sql").read_text(encoding="utf-8")
+          for required in ["delivery_confirmed_at", "wafy_activate_pending_invitation", "pg_advisory_xact_lock", "REVOKE ALL", "TO service_role"]:
+              if required not in delivery:
+                  raise SystemExit(f"Invitation delivery migration is missing {required}")
+          atomic_issue = Path("supabase/migrations/202612210009_atomic_invitation_issuance_and_role_locks.sql").read_text(encoding="utf-8")
+          for required in ["pg_advisory_xact_lock", "wafy_issue_pending_invitation", "revoked_at", "token_hash", "service_role"]:
+              if required not in atomic_issue:
+                  raise SystemExit(f"Atomic issuance migration is missing {required}")
+          for required in ["FOR SHARE", "platform_admins", "business_members", "branch_members", "branches", "wafy_revoke_pending_invitation"]:
+              if required not in atomic_issue:
+                  raise SystemExit(f"Invitation acceptance row locking is missing {required}")
+          for required in ["manage-wafy-invitations", "pending-cancel", "ownerInvitationsRows", "PendingInvitationsRows"]:
+              if required not in app:
+                  raise SystemExit(f"Pending invitation UI is missing {required}")
+
+          print("Invitation issuance, acceptance, pending management, and UI assertions passed")
+          PY
+
+  sql-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL parser
+        run: python -m pip install pglast
+      - name: Parse branch and invitation migrations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          paths = sorted(Path("supabase/migrations").glob("2026122*.sql"))
+          for migration_path in paths:
+              parse_sql(migration_path.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {migration_path}")
+          PY
