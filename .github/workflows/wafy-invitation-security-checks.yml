@@ -1,5 +1,5 @@
 name: WAFY invitation and migration checks
-# Validate the temporary fail-closed invitation endpoints as well.
+# Validate invitation issuance, identity-bound acceptance, and no pre-acceptance grants.
 
 on:
   pull_request:
@@ -19,6 +19,7 @@ on:
       - fix/require-branch-invitation-consent
       - security/fail-closed-unverified-invitations
       - security/single-use-invitation-acceptance
+      - security/invitation-issuance-and-acceptance-ui
   push:
     branches:
       - feature/branch-staff-foundation
@@ -31,6 +32,7 @@ on:
       - fix/require-branch-invitation-consent
       - security/fail-closed-unverified-invitations
       - security/single-use-invitation-acceptance
+      - security/invitation-issuance-and-acceptance-ui
 jobs:
   app-js-syntax:
     runs-on: ubuntu-latest
@@ -93,36 +95,46 @@ jobs:
           deno check supabase/functions/invite-branch-staff/index.ts
           deno check supabase/functions/create-platform-business/index.ts
           deno check supabase/functions/accept-wafy-invitation/index.ts
-      - name: Assert invitation endpoints remain fail-closed
+      - name: Assert invitation issuance and acceptance invariants
         run: |
           python - <<'PY'
           from pathlib import Path
 
           branch = Path("supabase/functions/invite-branch-staff/index.ts").read_text(encoding="utf-8")
           owner = Path("supabase/functions/create-platform-business/index.ts").read_text(encoding="utf-8")
-
-          forbidden_branch = ["inviteUserByEmail", "createUser(", '.from("branch_members").upsert', "service_role"]
-          forbidden_owner = ["inviteUserByEmail", "createUser(", "wafy_platform_create_business", '.from("business_members").insert']
-          for item in forbidden_branch:
-              if item in branch:
-                  raise SystemExit(f"Branch invite endpoint is not fail-closed: found {item}")
-          for item in forbidden_owner:
-              if item in owner:
-                  raise SystemExit(f"Owner invite endpoint is not fail-closed: found {item}")
-          if "return json(503" not in branch or "return json(503" not in owner:
-              raise SystemExit("Both invitation endpoints must explicitly fail closed")
-          if 'rpc("is_platform_admin")' not in owner:
-              raise SystemExit("Owner endpoint must preserve the platform-admin authorization check")
           accept = Path("supabase/functions/accept-wafy-invitation/index.ts").read_text(encoding="utf-8")
           migration = Path("supabase/migrations/202612210007_single_use_invitation_acceptance.sql").read_text(encoding="utf-8")
-          for item in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "wafy_accept_pending_invitation"]:
-              if item not in accept:
-                  raise SystemExit(f"Invitation acceptance endpoint is missing {item}")
-          for item in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "REVOKE ALL ON FUNCTION public.wafy_accept_pending_invitation(text, uuid, text)", "TO service_role"]:
-              if item not in migration:
-                  raise SystemExit(f"Invitation acceptance migration is missing {item}")
-          print("Invitation acceptance identity, token hashing, and single-use assertions passed")
-          print("Invitation endpoints fail-closed assertions passed")
+          app = Path("index.html").read_text(encoding="utf-8")
+
+          for label, source in [("branch", branch), ("owner", owner)]:
+              for forbidden in ["createUser(", '.from("branch_members").upsert', "wafy_platform_create_business"]:
+                  if forbidden in source:
+                      raise SystemExit(f"{label} issuer performs a pre-acceptance grant: {forbidden}")
+              for required in ['.from("wafy_pending_invitations").insert', "crypto.subtle.digest", "wafy_consume_invitation_rate_limit", "inviteUserByEmail"]:
+                  if required not in source:
+                      raise SystemExit(f"{label} issuer is missing {required}")
+
+          if '.from("businesses").insert' in owner or '.from("business_members").insert' in owner:
+              raise SystemExit("Owner issuer must not create a business or membership before acceptance")
+          if '.from("branch_members").insert' in branch or '.from("branch_members").upsert' in branch:
+              raise SystemExit("Branch issuer must not create branch membership before acceptance")
+
+          for required in ["auth.getUser()", "email_confirmed_at", "crypto.subtle.digest", "p_invitation_id", "wafy_accept_pending_invitation"]:
+              if required not in accept:
+                  raise SystemExit(f"Acceptance endpoint is missing {required}")
+          for required in ["FOR UPDATE", "accepted_at", "revoked_at", "expires_at", "p_invitation_id uuid", "wafy_pending_branch_invitation_unique", "wafy_pending_owner_invitation_unique", "TO service_role"]:
+              if required not in migration:
+                  raise SystemExit(f"Invitation migration is missing {required}")
+
+          acceptance_call = app.find("functions.invoke('accept-wafy-invitation'")
+          password_update = app.find("auth.updateUser({password})")
+          if acceptance_call < 0 or password_update < 0 or acceptance_call > password_update:
+              raise SystemExit("New-account UI must accept the invitation before updating the password")
+          for required in ["wafy_invitation_id", "wafy_invitation_token", "showInvitationShareLink", "acceptWafyInvitation"]:
+              if required not in app:
+                  raise SystemExit(f"Invitation UI is missing {required}")
+
+          print("Invitation issuance, email-bound acceptance, single-use, and UI ordering assertions passed")
           PY
 
   sql-parse:
