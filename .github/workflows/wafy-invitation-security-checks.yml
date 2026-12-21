@@ -9,6 +9,7 @@ on:
       - fix/platform-create-business-owner-id
       - fix/ledger-write-hardening
       - fix/active-customer-loyalty-read
+      - fix/platform-admin-point-rules
       - fix/guard-owner-cloud-sync
   push:
     branches:
