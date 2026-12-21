@@ -99,6 +99,15 @@ Deno.serve(async (req: Request) => {
       return json(401, { error: "Invalid or expired session" }, origin);
     }
 
+    // Fail closed until a server-verified, single-use invitation acceptance
+    // flow exists. Do not create Auth users, send invites, or grant membership
+    // before the recipient proves possession of an invitation bound to their
+    // authenticated identity and the exact branch.
+    return json(503, {
+      error: "دعوات الفروع متوقفة مؤقتًا لحماية الحسابات. لن تُمنح أي عضوية قبل تفعيل قبول الدعوة الآمن.",
+      invitation_sent: false,
+      membership_changed: false,
+    }, origin);
 
     const payload = await req.json();
     const branchId = typeof payload?.branch_id === "string" ? payload.branch_id : "";
