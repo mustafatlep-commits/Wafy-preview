@@ -7,3 +7,6 @@ verify_jwt = true
 
 [functions.accept-wafy-invitation]
 verify_jwt = true
+
+[functions.manage-wafy-invitations]
+verify_jwt = true
