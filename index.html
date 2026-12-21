@@ -432,7 +432,6 @@ function getWafyInvitationParams(){
   id:query.get('wafy_invitation_id')||hash.get('wafy_invitation_id')||'',
   token:query.get('wafy_invitation_token')||hash.get('wafy_invitation_token')||'',
   kind:query.get('wafy_invitation_kind')||hash.get('wafy_invitation_kind')||'',
-  setPassword:query.get('wafy_set_password')==='1'
  };
 }
 function hasWafyInvitationParams(){
@@ -489,8 +488,10 @@ async function acceptWafyInvitation(session){
  const mode=data.invitation_type==='business_owner'?'business_owner':'branch_staff';
  if(mode==='business_owner'&&data.business_id){wafyPreferredBusinessId=data.business_id;sessionStorage.setItem('wafy_preferred_business_id',data.business_id);}
  if(mode==='branch_staff'&&data.branch_id){wafyPreferredBranchId=data.branch_id;sessionStorage.setItem('wafy_preferred_branch_id',data.branch_id);}
+ if(data.requires_password_setup===true)sessionStorage.setItem('wafy_password_setup_pending','1');
+ else sessionStorage.removeItem('wafy_password_setup_pending');
  staffLoginMode=mode;localStorage.setItem('wafy_staff_login_mode',mode);
- return mode;
+ return {mode,requiresPasswordSetup:data.requires_password_setup===true};
 }
 function showBranchInviteSetup(){
  document.getElementById('wafyLanding').style.display='none';
@@ -589,25 +590,32 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
   }
   const expectedMode=invite.kind==='business_owner'?'business_owner':'branch_staff';
   staffLoginMode=expectedMode;localStorage.setItem('wafy_staff_login_mode',expectedMode);
-  if(invite.setPassword){
-   showBranchInviteSetup();
-   const message=document.getElementById('branchInviteMessage');
-   message.style.display='block';
-   message.textContent='تم فتح دعوة الحساب. اختر كلمة مرور، وسيتم التحقق من الدعوة على الخادم قبل حفظ كلمة المرور أو منح الصلاحية.';
-   return;
-  }
   branchInviteCompletionInProgress=true;
   authGate.style.display='grid';
   showAuthError('جارٍ التحقق من رابط الدعوة والبريد الإلكتروني...');
   try{
-   const acceptedMode=await acceptWafyInvitation(session);
+   const accepted=await acceptWafyInvitation(session);
    branchInviteCompletionInProgress=false;
-   await verifyOwner(session,acceptedMode);
+   if(accepted.requiresPasswordSetup){
+    showBranchInviteSetup();
+    const message=document.getElementById('branchInviteMessage');
+    message.style.display='block';
+    message.textContent='تم التحقق من الدعوة وإضافة الصلاحية بأمان. اختر كلمة مرور لحسابك لإكمال الإعداد.';
+    return;
+   }
+   await verifyOwner(session,accepted.mode);
   }catch(inviteError){
    branchInviteCompletionInProgress=false;
    authGate.style.display='grid';
    showAuthError('تعذر قبول الدعوة: '+(inviteError?.message||inviteError)+' إذا كنت مسجلاً ببريد مختلف، سجّل الخروج ثم ادخل بالحساب المدعو.');
   }
+  return;
+ }
+ if(sessionStorage.getItem('wafy_password_setup_pending')==='1'){
+  showBranchInviteSetup();
+  const message=document.getElementById('branchInviteMessage');
+  message.style.display='block';
+  message.textContent='تم قبول الدعوة بالفعل. أكمل إعداد كلمة المرور لحسابك.';
   return;
  }
  document.getElementById('wafyLanding').style.display='none';
