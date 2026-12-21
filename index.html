@@ -549,16 +549,49 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
  }
  if(!session){currentRole=null;authGate.style.display=landingLoginRequested?'grid':'none';document.getElementById('wafyLanding').style.display=landingLoginRequested?'none':'';document.getElementById('customerPortal').style.display='none';document.getElementById('branchInviteSetup').style.display='none';document.getElementById('branchStaffPortal').style.display='none';app.style.display='none';return}
  if(isBranchInviteLink()){
-  // URL query/hash markers are not proof of an invitation. Never let them
-  // trigger password changes or grant access; require the future server-side
-  // token verification + authenticated acceptance flow.
   currentRole=null;
-  document.getElementById('branchInviteSetup').style.display='none';
   document.getElementById('branchStaffPortal').style.display='none';
   document.getElementById('customerPortal').style.display='none';
   app.style.display='none';
+  const invite=getWafyInvitationParams();
+  if(!invite.id||!invite.token){
+   document.getElementById('branchInviteSetup').style.display='none';
+   authGate.style.display='grid';
+   showAuthError('هذا رابط دعوة قديم أو غير مكتمل. اطلب إصدار رابط دعوة جديد من مسؤول النشاط.');
+   return;
+  }
+  const expectedMode=invite.kind==='business_owner'?'business_owner':'branch_staff';
+  staffLoginMode=expectedMode;localStorage.setItem('wafy_staff_login_mode',expectedMode);
+  if(!session){
+   document.getElementById('branchInviteSetup').style.display='none';
+   landingLoginRequested=true;authGate.style.display='grid';
+   document.getElementById('wafyLanding').style.display='none';
+   document.getElementById('businessLoginMode').className=expectedMode==='business_owner'?'primary':'secondary';
+   document.getElementById('branchStaffLoginMode').className=expectedMode==='branch_staff'?'primary':'secondary';
+   document.getElementById('platformLoginMode').className='secondary';
+   document.querySelector('.auth-card h2').textContent=expectedMode==='business_owner'?'دخول صاحب النشاط لقبول الدعوة':'دخول الموظف لقبول الدعوة';
+   showAuthError('سجّل الدخول بالبريد الإلكتروني نفسه الذي استقبل الدعوة. لن تُمنح الصلاحية قبل التحقق من الحساب وقبول الرابط.');
+   return;
+  }
+  if(invite.setPassword){
+   showBranchInviteSetup();
+   const message=document.getElementById('branchInviteMessage');
+   message.style.display='block';
+   message.textContent='تم فتح دعوة الحساب. اختر كلمة مرور، وسيتم التحقق من الدعوة على الخادم قبل حفظ كلمة المرور أو منح الصلاحية.';
+   return;
+  }
+  branchInviteCompletionInProgress=true;
   authGate.style.display='grid';
-  showAuthError('رابط الدعوة غير قابل للتفعيل حاليًا. لم يتم تغيير كلمة المرور أو منح أي صلاحية. اطلب إعادة إرسال دعوة آمنة بعد تفعيل قبول الدعوات.');
+  showAuthError('جارٍ التحقق من رابط الدعوة والبريد الإلكتروني...');
+  try{
+   const acceptedMode=await acceptWafyInvitation(session);
+   branchInviteCompletionInProgress=false;
+   await verifyOwner(session,acceptedMode);
+  }catch(inviteError){
+   branchInviteCompletionInProgress=false;
+   authGate.style.display='grid';
+   showAuthError('تعذر قبول الدعوة: '+(inviteError?.message||inviteError)+' إذا كنت مسجلاً ببريد مختلف، سجّل الخروج ثم ادخل بالحساب المدعو.');
+  }
   return;
  }
  document.getElementById('wafyLanding').style.display='none';
