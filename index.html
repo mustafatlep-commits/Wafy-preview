@@ -488,8 +488,14 @@ async function acceptWafyInvitation(session){
  const mode=data.invitation_type==='business_owner'?'business_owner':'branch_staff';
  if(mode==='business_owner'&&data.business_id){wafyPreferredBusinessId=data.business_id;sessionStorage.setItem('wafy_preferred_business_id',data.business_id);}
  if(mode==='branch_staff'&&data.branch_id){wafyPreferredBranchId=data.branch_id;sessionStorage.setItem('wafy_preferred_branch_id',data.branch_id);}
- if(data.requires_password_setup===true)sessionStorage.setItem('wafy_password_setup_pending','1');
- else sessionStorage.removeItem('wafy_password_setup_pending');
+ sessionStorage.setItem('wafy_invitation_accepted_user_id',session.user.id);
+ if(data.requires_password_setup===true){
+  sessionStorage.setItem('wafy_password_setup_pending','1');
+  sessionStorage.setItem('wafy_password_setup_user_id',session.user.id);
+ }else{
+  sessionStorage.removeItem('wafy_password_setup_pending');
+  sessionStorage.removeItem('wafy_password_setup_user_id');
+ }
  staffLoginMode=mode;localStorage.setItem('wafy_staff_login_mode',mode);
  return {mode,requiresPasswordSetup:data.requires_password_setup===true};
 }
@@ -611,7 +617,12 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
   }
   return;
  }
- if(sessionStorage.getItem('wafy_password_setup_pending')==='1'){
+ const acceptedInvitationUserId=sessionStorage.getItem('wafy_invitation_accepted_user_id');
+ if(acceptedInvitationUserId&&acceptedInvitationUserId!==session.user.id){
+  ['wafy_invitation_accepted_user_id','wafy_password_setup_pending','wafy_password_setup_user_id','wafy_preferred_business_id','wafy_preferred_branch_id'].forEach(key=>sessionStorage.removeItem(key));
+  wafyPreferredBusinessId=null;wafyPreferredBranchId=null;
+ }
+ if(sessionStorage.getItem('wafy_password_setup_pending')==='1'&&sessionStorage.getItem('wafy_password_setup_user_id')===session.user.id){
   showBranchInviteSetup();
   const message=document.getElementById('branchInviteMessage');
   message.style.display='block';
@@ -719,9 +730,10 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
   const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
   if(sessionError)throw sessionError;
   if(!sessionData.session?.user?.email)throw new Error('يجب أن تكون مسجلاً بالحساب الذي قبل الدعوة.');
+  if(sessionData.session.user.id!==sessionStorage.getItem('wafy_password_setup_user_id'))throw new Error('هذه الدعوة مرتبطة بحساب آخر. سجّل الدخول بالحساب المدعو.');
   const {error:passwordUpdateError}=await supabaseClient.auth.updateUser({password});
   if(passwordUpdateError)throw passwordUpdateError;
-  sessionStorage.removeItem('wafy_password_setup_pending');
+  sessionStorage.removeItem('wafy_password_setup_pending');sessionStorage.removeItem('wafy_password_setup_user_id');
   const mode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':'branch_staff';
   message.textContent='تم حفظ كلمة المرور. جارٍ فتح مساحة العمل...';
   branchInviteCompletionInProgress=false;
