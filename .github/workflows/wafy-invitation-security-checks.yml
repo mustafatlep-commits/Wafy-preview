@@ -1,4 +1,4 @@
-name: WAFY invitation, acceptance, and migration checks v7
+name: WAFY invitation, acceptance, and migration checks v8
 
 on:
   pull_request:
