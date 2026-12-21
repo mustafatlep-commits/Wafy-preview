@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
     if (createError || !created?.success || !created?.business_id) {
       return json(409, {
         error: createError?.message || "لم يؤكد الخادم إنشاء النشاط وربط صاحبه.",
-        invitation_sent: false,
+        invitation_sent: invitationSent,
       }, origin);
     }
 
