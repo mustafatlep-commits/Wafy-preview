@@ -532,10 +532,23 @@ function getAuthCallbackParams(){
 }
 function getWafyInvitationParams(){
  const {hash,query}=getAuthCallbackParams();
- return {
+ const fromUrl={
   id:query.get('wafy_invitation_id')||hash.get('wafy_invitation_id')||'',
   token:query.get('wafy_invitation_token')||hash.get('wafy_invitation_token')||'',
   kind:query.get('wafy_invitation_kind')||hash.get('wafy_invitation_kind')||'',
+ };
+ // Supabase Auth may consume or normalize the URL fragment during sign-in.
+ // Preserve the one-time invitation payload for this tab until it is accepted.
+ if(fromUrl.id&&fromUrl.token){
+  sessionStorage.setItem('wafy_pending_invitation_id',fromUrl.id);
+  sessionStorage.setItem('wafy_pending_invitation_token',fromUrl.token);
+  sessionStorage.setItem('wafy_pending_invitation_kind',fromUrl.kind);
+  return fromUrl;
+ }
+ return {
+  id:sessionStorage.getItem('wafy_pending_invitation_id')||'',
+  token:sessionStorage.getItem('wafy_pending_invitation_token')||'',
+  kind:sessionStorage.getItem('wafy_pending_invitation_kind')||'',
  };
 }
 function hasWafyInvitationParams(){
@@ -561,6 +574,7 @@ function isExpiredBranchInviteLink(){
 function clearWafyInvitationFromUrl(){
  const url=new URL(window.location.href);
  ['wafy_flow','wafy_invitation_id','wafy_invitation_token','wafy_invitation_kind'].forEach(key=>url.searchParams.delete(key));
+ ['wafy_pending_invitation_id','wafy_pending_invitation_token','wafy_pending_invitation_kind'].forEach(key=>sessionStorage.removeItem(key));
  url.hash='';
  window.history.replaceState({},document.title,url.pathname+url.search);
 }
@@ -790,6 +804,8 @@ async function initCloudAuth(){
  setAuthStatus('جارٍ الاتصال بخدمة تسجيل الدخول الآمنة...');
  try{
   if(!window.supabase?.createClient){setAuthStatus('تعذر تحميل مكتبة Supabase. تأكد من الإنترنت ثم حدّث الصفحة.','error');showAuthError('مكتبة الاتصال لم يتم تحميلها.');return}
+  // Capture invitation parameters before Supabase Auth can normalize the URL hash.
+  getWafyInvitationParams();
   supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
   let authVerificationQueue=Promise.resolve();
   // Subscribe immediately and serialize auth events to avoid overlapping UI transitions.
