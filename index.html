@@ -138,6 +138,20 @@
   <div id="branchInviteMessage" class="auth-error" role="status" aria-live="polite"></div>
  </div>
 </div>
+<div id="passwordRecoverySetup" style="display:none;position:fixed;inset:0;z-index:20004;background:#f3f8fc;overflow:auto;padding:22px">
+ <div class="panel" style="max-width:480px;margin:40px auto">
+  <div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Secure password reset</small></div></div>
+  <h2>تعيين كلمة مرور جديدة</h2>
+  <p>أدخل كلمة المرور الجديدة لحسابك، ثم أكدها لإكمال الاستعادة.</p>
+  <form id="passwordRecoveryForm">
+   <label>كلمة المرور الجديدة<input id="passwordRecoveryPassword" type="password" minlength="8" autocomplete="new-password" required></label>
+   <label>تأكيد كلمة المرور<input id="passwordRecoveryConfirm" type="password" minlength="8" autocomplete="new-password" required></label>
+   <button class="primary" id="passwordRecoverySubmit" type="submit" style="width:100%">حفظ كلمة المرور الجديدة</button>
+  </form>
+  <div id="passwordRecoveryMessage" class="auth-error" role="status" aria-live="polite"></div>
+  <button type="button" class="secondary" id="passwordRecoveryBackToLogin" style="display:none;width:100%;margin-top:12px">العودة لتسجيل الدخول</button>
+ </div>
+</div>
 <div id="branchStaffPortal" style="display:none;position:fixed;inset:0;z-index:20002;background:#f3f8fc;overflow:auto;padding:22px">
  <div style="max-width:680px;margin:25px auto">
   <div class="panel">
@@ -285,7 +299,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_kAmJEdrkHA84PXZ2on1O0A_Iaf7JvA8';
 let supabaseClient=null,currentUserId=null,currentRole=null,staffLoginMode=localStorage.getItem('wafy_staff_login_mode')==='business_owner'?'business_owner':(localStorage.getItem('wafy_staff_login_mode')==='branch_staff'?'branch_staff':'super_admin');
 const authGate=document.getElementById('authGate');
 let landingLoginRequested=false;
-let branchInviteCompletionInProgress=false,wafyPreferredBusinessId=sessionStorage.getItem('wafy_preferred_business_id')||null,wafyPreferredBranchId=sessionStorage.getItem('wafy_preferred_branch_id')||null;
+let branchInviteCompletionInProgress=false,passwordRecoveryActive=false,wafyPreferredBusinessId=sessionStorage.getItem('wafy_preferred_business_id')||null,wafyPreferredBranchId=sessionStorage.getItem('wafy_preferred_branch_id')||null;
 const authError=document.getElementById('authError');
 function showAuthError(message){authError.textContent=message;authError.style.display='block'}
 function setAuthStatus(message,type=''){const el=document.getElementById('authCloudStatus');if(!el)return;el.textContent=message;el.className='auth-cloud-status'+(type?' '+type:'')}
@@ -589,6 +603,15 @@ async function acceptWafyInvitation(session){
  staffLoginMode=mode;localStorage.setItem('wafy_staff_login_mode',mode);
  return {mode,requiresPasswordSetup:data.requires_password_setup===true};
 }
+function showPasswordRecoverySetup(){
+ document.getElementById('wafyLanding').style.display='none';
+ document.getElementById('authGate').style.display='none';
+ document.querySelector('.app').style.display='none';
+ document.getElementById('customerPortal').style.display='none';
+ document.getElementById('branchInviteSetup').style.display='none';
+ document.getElementById('branchStaffPortal').style.display='none';
+ document.getElementById('passwordRecoverySetup').style.display='block';
+}
 function showBranchInviteSetup(){
  document.getElementById('wafyLanding').style.display='none';
  document.getElementById('authGate').style.display='none';
@@ -771,8 +794,15 @@ async function initCloudAuth(){
   let authVerificationQueue=Promise.resolve();
   // Subscribe immediately and serialize auth events to avoid overlapping UI transitions.
   supabaseClient.auth.onAuthStateChange((event,nextSession)=>{
-   if(!['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED','USER_UPDATED','PASSWORD_RECOVERY'].includes(event))return;
-   authVerificationQueue=authVerificationQueue.then(()=>verifyOwner(nextSession,staffLoginMode)).catch(e=>{
+   const {hash}=getAuthCallbackParams();
+   if(event==='PASSWORD_RECOVERY'||hash.get('type')==='recovery'){
+    passwordRecoveryActive=true;
+    showPasswordRecoverySetup();
+    return;
+   }
+   if(passwordRecoveryActive)return;
+   if(!['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED','USER_UPDATED'].includes(event))return;
+   authVerificationQueue=authVerificationQueue.then(()=>passwordRecoveryActive?undefined:verifyOwner(nextSession,staffLoginMode)).catch(e=>{
     setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');
     showAuthError('تعذر التحقق من الحساب: '+(e?.message||e));
    });
@@ -860,6 +890,48 @@ document.getElementById('branchInvitePasswordForm').addEventListener('submit',as
  }finally{
   branchInviteCompletionInProgress=false;button.disabled=false;button.textContent='تفعيل الحساب';
  }
+});
+document.getElementById('passwordRecoveryForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const password=document.getElementById('passwordRecoveryPassword').value;
+ const confirm=document.getElementById('passwordRecoveryConfirm').value;
+ const message=document.getElementById('passwordRecoveryMessage');
+ const button=document.getElementById('passwordRecoverySubmit');
+ message.style.display='block';
+ if(password.length<8){message.textContent='كلمة المرور يجب ألا تقل عن 8 أحرف.';return;}
+ if(password!==confirm){message.textContent='كلمتا المرور غير متطابقتين.';return;}
+ button.disabled=true;button.textContent='جارٍ حفظ كلمة المرور...';
+ try{
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!sessionData.session?.user?.id)throw new Error('انتهت جلسة الاستعادة. اطلب رابط استعادة جديدًا ثم افتحه مرة أخرى.');
+  const {error}=await supabaseClient.auth.updateUser({password});
+  if(error)throw error;
+  message.textContent='تم تغيير كلمة المرور بنجاح. اضغط للعودة إلى تسجيل الدخول واستخدم كلمة المرور الجديدة.';
+  document.getElementById('passwordRecoveryForm').style.display='none';
+  document.getElementById('passwordRecoveryBackToLogin').style.display='block';
+ }catch(err){
+  message.textContent='تعذر تغيير كلمة المرور: '+(err?.message||String(err));
+ }finally{
+  button.disabled=false;button.textContent='حفظ كلمة المرور الجديدة';
+ }
+});
+document.getElementById('passwordRecoveryBackToLogin').addEventListener('click',async()=>{
+ const button=document.getElementById('passwordRecoveryBackToLogin');
+ button.disabled=true;
+ try{await supabaseClient.auth.signOut();}catch(_){}
+ passwordRecoveryActive=false;
+ const url=new URL(window.location.href);url.hash='';
+ window.history.replaceState({},document.title,url.pathname+url.search);
+ document.getElementById('passwordRecoverySetup').style.display='none';
+ document.getElementById('authGate').style.display='grid';
+ document.getElementById('wafyLanding').style.display='none';
+ landingLoginRequested=true;
+ document.getElementById('passwordRecoveryForm').reset();
+ document.getElementById('passwordRecoveryForm').style.display='block';
+ document.getElementById('passwordRecoveryBackToLogin').style.display='none';
+ showAuthError('تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول بها.');
+ button.disabled=false;
 });
 document.getElementById('branchStaffLogout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();location.reload();});
 document.addEventListener('click',async e=>{
