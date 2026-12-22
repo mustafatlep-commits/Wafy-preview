@@ -802,7 +802,7 @@ async function initCloudAuth(){
    }
    if(passwordRecoveryActive)return;
    if(!['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','TOKEN_REFRESHED','USER_UPDATED'].includes(event))return;
-   authVerificationQueue=authVerificationQueue.then(()=>verifyOwner(nextSession,staffLoginMode)).catch(e=>{
+   authVerificationQueue=authVerificationQueue.then(()=>passwordRecoveryActive?undefined:verifyOwner(nextSession,staffLoginMode)).catch(e=>{
     setAuthStatus('حدث خطأ أثناء التحقق من الحساب.','error');
     showAuthError('تعذر التحقق من الحساب: '+(e?.message||e));
    });
