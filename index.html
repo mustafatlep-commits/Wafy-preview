@@ -75,7 +75,26 @@
  .top-actions .avatar{flex:0 0 34px}
  .mobile-nav button span:last-child{font-size:9px;letter-spacing:-.2px}
 }
-.settings-menu{display:grid;gap:10px}.settings-menu-item{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:right;padding:18px 20px;border:1px solid var(--line);cursor:pointer;color:var(--ink)}.settings-menu-item span{display:grid;gap:5px}.settings-menu-item b{font-size:15px}.settings-menu-item small{font-size:12px;color:var(--muted);font-weight:400}.settings-menu-item>strong{font-size:24px;color:var(--blue)}.settings-menu-item:hover{border-color:var(--blue);transform:translateY(-1px)}.settings-detail-pane>.panel{margin-bottom:14px}</style></head><body>
+.settings-menu{display:grid;gap:10px}.settings-menu-item{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:right;padding:18px 20px;border:1px solid var(--line);cursor:pointer;color:var(--ink)}.settings-menu-item span{display:grid;gap:5px}.settings-menu-item b{font-size:15px}.settings-menu-item small{font-size:12px;color:var(--muted);font-weight:400}.settings-menu-item>strong{font-size:24px;color:var(--blue)}.settings-menu-item:hover{border-color:var(--blue);transform:translateY(-1px)}.settings-detail-pane>.panel{margin-bottom:14px}
+/* Compact, consistent list-search controls across activity pages. */
+.toolbar{gap:8px;margin-bottom:10px}
+.toolbar .search{box-sizing:border-box;min-width:0;min-height:40px;padding:8px 11px;font-size:13px;border-radius:9px;flex:1 1 175px}
+.toolbar input[type="search"]{max-width:340px}
+.toolbar select.search{flex:0 1 180px;max-width:220px}
+.customer-toolbar{gap:9px}
+.customer-search{box-sizing:border-box;max-width:420px;min-height:40px;padding:8px 11px;font-size:13px;border-radius:9px}
+.customer-filters{grid-template-columns:minmax(145px,210px) auto;gap:8px}
+.customer-filters .search{min-height:40px;padding:8px 10px;font-size:13px}
+@media(max-width:600px){
+ .toolbar{gap:7px}
+ .toolbar .search{flex:1 1 100%;width:100%;max-width:none}
+ .toolbar input[type="search"]{max-width:none}
+ .toolbar select.search{flex:1 1 calc(50% - 7px);max-width:none}
+ .customer-search{max-width:none;width:100%}
+ .customer-filters{grid-template-columns:minmax(0,1fr);gap:7px}
+}
+
+</style></head><body>
 <div id="wafyLanding" class="landing">
   <header class="landing-header"><div class="brand"><div class="brandmark">W</div><div><strong>WAFY</strong><small>LOYALTY & REWARDS</small></div></div><button type="button" class="landing-share" id="landingShare">↗ مشاركة التطبيق</button></header>
   <main class="landing-main">
