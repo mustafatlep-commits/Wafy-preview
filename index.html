@@ -256,7 +256,7 @@
 <div class="panel" style="margin-top:15px"><div class="panelhead"><h3>المدفوعات والتحصيل</h3></div><div class="settingsgrid"><div class="note">طلبات الدفع بانتظار المراجعة: <b id="reportPaymentsPending">—</b></div><div class="note">طلبات الدفع المقبولة: <b id="reportPaymentsApproved">—</b></div><div class="note">طلبات الدفع المرفوضة: <b id="reportPaymentsRejected">—</b></div><div class="note">إجمالي طلبات الدفع المعروضة: <b id="reportPaymentsTotal">—</b></div></div><div class="muted" id="reportPaymentsNote" style="margin-top:10px">إحصائيات الطلبات من آخر 1000 طلب مسجل، وليست إثباتًا لمبالغ محصلة.</div><div class="note" style="margin-top:10px">لا يوجد تحصيل تلقائي أو سجل مستقل للإيرادات المحصلة؛ لذلك لن نعرض إجمالي إيرادات أو نعتبر الطلب المقبول إثباتًا محاسبيًا للتحصيل.</div></div>
 <div class="panel" style="margin-top:15px"><div class="panelhead"><h3>النسخ الاحتياطي واستعادة البيانات</h3><span class="tag">حماية البيانات</span></div><p class="muted" style="line-height:1.8">أنشئ نسخة احتياطية محلية من بيانات المنصة، أو افحص ملف نسخة سابق قبل اتخاذ أي إجراء استعادة.</p><div class="profile-actions"><button class="primary" type="button" id="createPlatformBackup">إنشاء نسخة احتياطية JSON</button><button class="secondary" type="button" id="selectPlatformBackup">فحص ملف نسخة احتياطية</button><input type="file" id="platformBackupFile" accept=".json,application/json" hidden></div><div class="note" id="platformBackupStatus" style="margin-top:12px">يتم جلب البيانات من قاعدة البيانات مباشرة عند إنشاء النسخة. احتفظ بالملف في مكان آمن ولا تشاركه مع غير المصرح لهم.</div><div class="note" id="platformRestorePreview" style="display:none;margin-top:10px"></div><div class="muted" style="margin-top:10px">فحص الملف لا يغيّر قاعدة البيانات. الاستعادة المباشرة ستُتاح بعد إضافة تحقق ومطابقة آمنة للعلاقات والصلاحيات؛ لن يتم استبدال بيانات حالية تلقائيًا.</div></div></section><section class="page" id="page-platform-audit"><div class="welcome"><div><h1>سجل العمليات</h1><p>متابعة العمليات المسجلة والمتاحة في قاعدة البيانات.</p></div></div><div class="panel" style="margin-top:15px"><div class="panelhead"><h3>سجل عمليات الإدارة</h3><button class="secondary" id="refreshAuditLog">تحديث السجل</button></div><div class="toolbar" style="margin:14px 0"><select id="auditFilterAction" class="search" aria-label="تصفية حسب العملية" style="min-width:170px;flex:1"><option value="">كل العمليات</option></select><select id="auditFilterBusiness" class="search" aria-label="تصفية حسب النشاط" style="min-width:170px;flex:1"><option value="">كل الأنشطة</option></select><label class="field" style="margin:0;min-width:145px;flex:1">من تاريخ<input id="auditFilterFrom" type="date"></label><label class="field" style="margin:0;min-width:145px;flex:1">إلى تاريخ<input id="auditFilterTo" type="date"></label><button class="secondary" id="clearAuditFilters" type="button">مسح الفلاتر</button></div><div class="note" id="auditLogStatus">جارٍ تحميل سجل العمليات...</div><div class="tablewrap"><table class="data"><thead id="auditLogHead"></thead><tbody id="auditLogRows"><tr><td class="empty">جارٍ التحميل...</td></tr></tbody></table></div></div>
 </section>
-</section><section class="page active" id="page-dashboard"><div class="welcome"><div><h1>Super Admin</h1><p>إدارة منصة WAFY ومتابعة نشاط معمل الشفاء التجريبي.</p></div><button class="primary" id="dashAdd">＋ إضافة عميل</button></div><div id="ownerTrialAlert" class="note" style="display:none;margin:0 0 15px" role="status" aria-live="polite"></div><div class="panel" id="ownerPaymentPanel" style="display:none;margin:0 0 15px"><div class="panelhead"><h3>اشتراك WAFY وتجديد الخدمة</h3><span class="tag">299 جنيهًا / 30 يومًا</span></div><div class="note">حوّل قيمة الاشتراك إلى محفظة اتصالات كاش: <b dir="ltr">01118285658</b>، ثم اكتب رقم العملية كما يظهر في رسالة التحويل. لن يتفعّل الاشتراك إلا بعد مراجعة التحويل والتأكد من وصوله.</div><label class="field">رقم عملية التحويل<input id="ownerPaymentReference" inputmode="text" maxlength="100" placeholder="اكتب رقم العملية"></label><button class="primary" id="submitPaymentRequest">إرسال طلب مراجعة الدفع</button><div id="ownerPaymentMessage" class="muted" style="margin-top:10px" role="status" aria-live="polite">بعد إرسال الطلب ستظهر حالته هنا.</div></div><div class="stats"><div class="stat"><div class="label">إجمالي العملاء</div><div class="num" id="statCustomers">0</div><div class="hint">أعضاء برنامج الولاء</div></div><div class="stat"><div class="label">إجمالي النقاط</div><div class="num" id="statPoints">0</div><div class="hint">أرصدة الأعضاء</div></div><div class="stat"><div class="label">المكافآت المتاحة</div><div class="num" id="statRewards">3</div><div class="hint">عروض تجريبية</div></div><div class="stat"><div class="label">عمليات الاستبدال</div><div class="num" id="statRedeems">0</div><div class="hint">عمليات مسجلة في السحابة</div></div><div class="stat"><div class="label">عملاء مؤرشفون</div><div class="num" id="statArchived">0</div><div class="hint">بيانات محفوظة ويمكن استرجاعها</div></div><div class="stat"><div class="label">طلبات استبدال معلقة</div><div class="num" id="statPendingRedeems">0</div><div class="hint">تحتاج إلى متابعة</div></div></div><div class="grid2"><div class="panel"><div class="panelhead"><h3>آخر العملاء</h3><button class="secondary" id="goCustomers">عرض الكل</button></div><div class="activity" id="recentCustomers"></div></div><div class="panel"><div class="panelhead"><h3>آخر عمليات الاستبدال</h3><button class="secondary" id="goRedemptions">عرض السجل</button></div><div class="activity" id="recentRedemptions"><div class="empty">لا توجد عمليات بعد.</div></div></div><div class="panel"><div class="panelhead"><h3>اختصارات سريعة</h3></div><div class="activity"><button class="secondary" id="quickAdd">＋ تسجيل عميل جديد</button><button class="secondary" id="quickCard">▦ عرض بطاقة عميل</button></div></div></div></section>
+</section><section class="page active" id="page-dashboard"><div class="welcome"><div><h1>Super Admin</h1><p>إدارة منصة WAFY ومتابعة نشاط معمل الشفاء التجريبي.</p></div><button class="primary" id="dashAdd">＋ إضافة عميل</button></div><div id="ownerTrialAlert" class="note" style="display:none;margin:0 0 15px" role="status" aria-live="polite"></div><div class="panel" id="ownerPaymentPanel" style="display:none;margin:0 0 15px"><div class="panelhead"><h3>اشتراك WAFY وتجديد الخدمة</h3><span class="tag">اختر الباقة المناسبة</span></div><div class="note">اختر باقة الاشتراك، ثم حوّل المبلغ الموضح إلى محفظة اتصالات كاش: <b dir="ltr">01118285658</b>. اكتب رقم العملية كما يظهر في رسالة التحويل. لن يتفعّل الاشتراك إلا بعد مراجعة الإدارة والتأكد من وصول المبلغ.</div><label class="field">باقة الاشتراك<select id="ownerPaymentPlan" onchange="updateOwnerPlanSummary()"><option value="">جارٍ تحميل الباقات...</option></select></label><div class="note" id="ownerPaymentPlanSummary" style="margin-top:-4px">اختر الباقة لعرض السعر والمدة وحد الفروع.</div><label class="field">رقم عملية التحويل<input id="ownerPaymentReference" inputmode="text" maxlength="100" placeholder="اكتب رقم العملية"></label><button class="primary" id="submitPaymentRequest">إرسال طلب مراجعة الدفع</button><div id="ownerPaymentMessage" class="muted" style="margin-top:10px" role="status" aria-live="polite">بعد إرسال الطلب ستظهر حالته هنا.</div></div><div class="stats"><div class="stat"><div class="label">إجمالي العملاء</div><div class="num" id="statCustomers">0</div><div class="hint">أعضاء برنامج الولاء</div></div><div class="stat"><div class="label">إجمالي النقاط</div><div class="num" id="statPoints">0</div><div class="hint">أرصدة الأعضاء</div></div><div class="stat"><div class="label">المكافآت المتاحة</div><div class="num" id="statRewards">3</div><div class="hint">عروض تجريبية</div></div><div class="stat"><div class="label">عمليات الاستبدال</div><div class="num" id="statRedeems">0</div><div class="hint">عمليات مسجلة في السحابة</div></div><div class="stat"><div class="label">عملاء مؤرشفون</div><div class="num" id="statArchived">0</div><div class="hint">بيانات محفوظة ويمكن استرجاعها</div></div><div class="stat"><div class="label">طلبات استبدال معلقة</div><div class="num" id="statPendingRedeems">0</div><div class="hint">تحتاج إلى متابعة</div></div></div><div class="grid2"><div class="panel"><div class="panelhead"><h3>آخر العملاء</h3><button class="secondary" id="goCustomers">عرض الكل</button></div><div class="activity" id="recentCustomers"></div></div><div class="panel"><div class="panelhead"><h3>آخر عمليات الاستبدال</h3><button class="secondary" id="goRedemptions">عرض السجل</button></div><div class="activity" id="recentRedemptions"><div class="empty">لا توجد عمليات بعد.</div></div></div><div class="panel"><div class="panelhead"><h3>اختصارات سريعة</h3></div><div class="activity"><button class="secondary" id="quickAdd">＋ تسجيل عميل جديد</button><button class="secondary" id="quickCard">▦ عرض بطاقة عميل</button></div></div></div></section>
 <section class="page" id="page-admins"><div class="welcome"><div><h1>إدارة المديرين المساعدين</h1><p>عرض المديرين المسجلين ومنح أو سحب صلاحيات كل مدير.</p></div><button class="secondary" id="refreshAdmins">↻ تحديث القائمة</button></div><div class="panel"><div class="panelhead"><h3>المديرون المسجلون</h3><span class="tag">صلاحيات المالك فقط</span></div><label class="field">اختر المدير المساعد<select id="assistantSelect"><option value="">جارٍ تحميل المديرين...</option></select></label><div id="adminStatus" class="muted">يتم تحميل القائمة من Supabase عند فتح هذه الصفحة.</div><div id="permissionEditor" style="display:none"><h3 style="font-size:15px;margin:18px 0 10px">الصلاحيات المتاحة</h3><div class="permgrid" id="permissionList"></div><div class="profile-actions"><button class="primary" id="saveAdminPermissions">حفظ الصلاحيات</button><button class="secondary" id="reloadAdminPermissions">إعادة تحميل</button></div></div><div class="note">لا يمكن إنشاء حساب مدير مساعد بأمان من واجهة المتصفح وحدها. يجب دعوته أولاً عبر Supabase Auth أو Edge Function آمنة، ثم تسجيله كمدير مساعد. هذه الصفحة تدير صلاحيات الحسابات المسجلة مسبقاً فقط.</div></div></section>
 <section class="page" id="page-customers"><div class="welcome"><div><h1>إدارة العملاء</h1><p>إضافة العملاء ومتابعة أرصدتهم.</p></div><button class="primary" id="customerAdd">＋ إضافة عميل</button></div><div class="panel customer-list-panel"><div class="customer-toolbar"><input class="search customer-search" id="customerSearch" placeholder="ابحث باسم العميل أو رقم الهاتف أو رقم البطاقة..."><div class="customer-filters"><select id="customerSort" class="search" aria-label="ترتيب العملاء"><option value="newest">الأحدث تسجيلًا</option><option value="oldest">الأقدم تسجيلًا</option><option value="points-high">الأعلى نقاطًا</option><option value="points-low">الأقل نقاطًا</option></select><button class="secondary" id="toggleArchivedCustomers">عرض العملاء المؤرشفين</button></div><div class="customer-list-meta"><span class="muted">قائمة العملاء</span><span class="tag" id="customerCount">0 عميل</span></div></div><div class="tablewrap customer-tablewrap"><table class="data customer-table"><thead><tr><th>العميل</th><th>رقم الهاتف</th><th>النقاط</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody id="customerRows"></tbody></table></div></div></section>
 <section class="page" id="page-rewards"><div class="welcome"><div><h1>المكافآت والعروض</h1><p>اختر مكافأة لاستبدالها لأحد العملاء.</p></div><button class="primary" id="manageRewards">⚙ إدارة وإنشاء المكافآت</button></div><div class="rewardgrid" id="rewardGrid"></div><div class="note">المكافآت تجريبية. يجب أن تتوافق العروض الطبية مع القواعد المهنية وألا تشجع على فحوصات غير ضرورية.</div></section>
@@ -1232,46 +1232,62 @@ async function syncCloudStateNow(recordPointChanges=true){
   localStorage.setItem(STORE,JSON.stringify(state));setCloudStatus('متصل — تمت مزامنة العملاء والأرصدة والمكافآت',true);
  }catch(e){setCloudStatus('تعذر الحفظ: '+(e.message||e),false);throw e;}
 }
+let ownerPaymentPlans=[];
+function updateOwnerPlanSummary(){
+ const select=$('ownerPaymentPlan'),summary=$('ownerPaymentPlanSummary');
+ if(!select||!summary)return;
+ const plan=ownerPaymentPlans.find(x=>x.id===select.value);
+ summary.textContent=plan?Number(plan.price).toLocaleString('ar-EG')+' جنيه · '+Number(plan.duration_days)+' يوم · حتى '+Number(plan.max_branches)+' فروع نشطة':'اختر باقة متاحة لعرض تفاصيلها.';
+}
 async function loadOwnerPaymentPanel(){
  const panel=$('ownerPaymentPanel');
  if(!panel||currentRole!=='business_owner'||!supabaseClient||!cloudBusinessId)return;
- // Keep the renewal panel out of the dashboard while the latest subscription is active.
  panel.style.display='none';
- const msg=$('ownerPaymentMessage'),input=$('ownerPaymentReference'),btn=$('submitPaymentRequest');
+ const msg=$('ownerPaymentMessage'),btn=$('submitPaymentRequest'),planSelect=$('ownerPaymentPlan');
  try{
-  const {data:subscriptions,error:subscriptionError}=await supabaseClient.from('subscriptions').select('status,ends_at,created_at').eq('business_id',cloudBusinessId).order('created_at',{ascending:false}).limit(1);
+  const {data:subscriptions,error:subscriptionError}=await supabaseClient.from('subscriptions').select('status,ends_at,created_at,plan_id').eq('business_id',cloudBusinessId).order('created_at',{ascending:false}).limit(1);
   if(subscriptionError)throw subscriptionError;
   const subscription=(subscriptions||[])[0];
   const subscriptionIsActive=subscription?.status==='active'&&(!subscription.ends_at||new Date(subscription.ends_at).getTime()>Date.now());
   if(subscriptionIsActive)return;
+  const {data:plans,error:plansError}=await supabaseClient.from('plans').select('id,name,price,duration_days,max_branches').eq('is_active',true).order('price',{ascending:true});
+  if(plansError)throw plansError;
+  ownerPaymentPlans=plans||[];
+  if(!ownerPaymentPlans.length)throw new Error('لا توجد باقات اشتراك متاحة حاليًا.');
+  const previousValue=planSelect.value;
+  const preferred=ownerPaymentPlans.find(x=>x.id===previousValue)||ownerPaymentPlans.find(x=>x.id===subscription?.plan_id)||ownerPaymentPlans[0];
+  planSelect.innerHTML=ownerPaymentPlans.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.name)+' — '+Number(x.price).toLocaleString('ar-EG')+' جنيه</option>').join('');
+  planSelect.value=preferred.id;updateOwnerPlanSummary();
   panel.style.display='block';
-  const {data,error}=await supabaseClient.from('payment_requests').select('amount,transaction_reference,status,submitted_at,reviewed_at').eq('business_id',cloudBusinessId).order('submitted_at',{ascending:false}).limit(5);
+  const {data,error}=await supabaseClient.from('payment_requests').select('amount,plan_id,transaction_reference,status,submitted_at,reviewed_at').eq('business_id',cloudBusinessId).order('submitted_at',{ascending:false}).limit(5);
   if(error)throw error;
   const requests=data||[];
-  msg.textContent=requests.length?'آخر طلب: '+({pending:'قيد المراجعة',approved:'تم تأكيد الدفع',rejected:'تم رفض الطلب'}[requests[0].status]||requests[0].status)+' — رقم العملية '+requests[0].transaction_reference+' — '+Number(requests[0].amount).toLocaleString('ar-EG')+' جنيه.':'لم ترسل طلب دفع بعد.';
-  if(requests[0]?.status==='pending')btn.disabled=true;
-  else btn.disabled=false;
+  const last=requests[0];
+  const plan=ownerPaymentPlans.find(x=>x.id===last?.plan_id);
+  msg.textContent=last?'آخر طلب: '+({pending:'قيد المراجعة',approved:'تم تأكيد الدفع',rejected:'تم رفض الطلب'}[last.status]||last.status)+' — '+(plan?.name||'باقة سابقة')+' — رقم العملية '+last.transaction_reference+' — '+Number(last.amount).toLocaleString('ar-EG')+' جنيه.':'لم ترسل طلب دفع بعد.';
+  btn.disabled=last?.status==='pending';
  }catch(e){
-  // If subscription status cannot be verified, keep renewal information available.
   panel.style.display='block';
-  msg.textContent='تعذر تحميل حالة الاشتراك أو الدفع: '+(e.message||e);
-  btn.disabled=false;
+  msg.textContent='تعذر تحميل حالة الاشتراك أو الباقات أو الدفع: '+(e.message||e);
+  btn.disabled=true;
  }
 }
 async function submitOwnerPaymentRequest(){
  if(currentRole!=='business_owner'||!supabaseClient||!cloudBusinessId)return;
- const input=$('ownerPaymentReference'),btn=$('submitPaymentRequest'),msg=$('ownerPaymentMessage');
- const reference=(input.value||'').trim();
+ const input=$('ownerPaymentReference'),btn=$('submitPaymentRequest'),msg=$('ownerPaymentMessage'),planId=$('ownerPaymentPlan')?.value;
+ const reference=(input.value||'').trim(),plan=ownerPaymentPlans.find(x=>x.id===planId);
+ if(!plan){msg.textContent='اختر باقة اشتراك متاحة أولاً.';return;}
  if(reference.length<3){msg.textContent='اكتب رقم عملية التحويل الصحيح أولاً.';return;}
  btn.disabled=true;msg.textContent='جارٍ إرسال الطلب...';
  try{
-  const {error}=await supabaseClient.from('payment_requests').insert({business_id:cloudBusinessId,amount:299,wallet_number:'01118285658',transaction_reference:reference,status:'pending'});
+  const {error}=await supabaseClient.from('payment_requests').insert({business_id:cloudBusinessId,plan_id:plan.id,amount:plan.price,wallet_number:'01118285658',transaction_reference:reference,status:'pending'});
   if(error)throw error;
-  input.value='';msg.textContent='تم إرسال طلب الدفع. سيظل الاشتراك كما هو حتى تراجع الإدارة التحويل وتؤكده.';
+  input.value='';msg.textContent='تم إرسال طلب '+plan.name+' بمبلغ '+Number(plan.price).toLocaleString('ar-EG')+' جنيه. سيظل الاشتراك كما هو حتى تراجع الإدارة التحويل وتؤكده.';
   await loadOwnerPaymentPanel();
  }catch(e){msg.textContent='تعذر إرسال الطلب: '+(e.message||e);btn.disabled=false;}
 }
 let platformPaymentRequestsCache=[];
+let platformPaymentPlans=new Map();
 function renderPlatformPaymentRequests(){
  const rows=$('platformPaymentRows'),results=$('platformPaymentResults');
  if(!rows)return;
@@ -1281,7 +1297,7 @@ function renderPlatformPaymentRequests(){
   const haystack=[x.businessName,x.transaction_reference].join(' ').toLocaleLowerCase('ar');
   return (!q||haystack.includes(q))&&(!statusFilter||x.status===statusFilter);
  });
- rows.innerHTML=filtered.length?filtered.map(x=>'<tr><td>'+safe(x.businessName)+'</td><td>'+Number(x.amount).toLocaleString('ar-EG')+' ج.م</td><td dir="ltr">'+safe(x.transaction_reference)+'</td><td>'+({pending:'بانتظار المراجعة',approved:'مقبول',rejected:'مرفوض'}[x.status]||safe(x.status))+'</td><td>'+safe(x.submitted_at?new Date(x.submitted_at).toLocaleString('ar-EG'):'—')+'</td><td><button class="secondary" type="button" data-payment-details="'+safe(x.id)+'">التفاصيل</button>'+(x.status==='pending'?' <button class="primary" data-payment-review="'+safe(x.id)+'" data-decision="approved">تأكيد الدفع</button> <button class="secondary" data-payment-review="'+safe(x.id)+'" data-decision="rejected">رفض</button>':'')+'</td></tr>').join(''):'<tr><td colspan="6" class="empty">'+(platformPaymentRequestsCache.length?'لا توجد طلبات تطابق البحث والفلاتر.':'لا توجد طلبات دفع.')+'</td></tr>';
+ rows.innerHTML=filtered.length?filtered.map(x=>{const plan=platformPaymentPlans.get(x.plan_id);return '<tr><td>'+safe(x.businessName)+'</td><td>'+Number(x.amount).toLocaleString('ar-EG')+' ج.م<br><small>'+safe(plan?.name||'باقة غير معروفة')+'</small></td><td dir="ltr">'+safe(x.transaction_reference)+'</td><td>'+({pending:'بانتظار المراجعة',approved:'مقبول',rejected:'مرفوض'}[x.status]||safe(x.status))+'</td><td>'+safe(x.submitted_at?new Date(x.submitted_at).toLocaleString('ar-EG'):'—')+'</td><td><button class="secondary" type="button" data-payment-details="'+safe(x.id)+'">التفاصيل</button>'+(x.status==='pending'?' <button class="primary" data-payment-review="'+safe(x.id)+'" data-decision="approved">تأكيد الدفع</button> <button class="secondary" data-payment-review="'+safe(x.id)+'" data-decision="rejected">رفض</button>':'')+'</td></tr>';}).join(''):'<tr><td colspan="6" class="empty">'+(platformPaymentRequestsCache.length?'لا توجد طلبات تطابق البحث والفلاتر.':'لا توجد طلبات دفع.')+'</td></tr>';
  if(results)results.textContent='عدد النتائج: '+filtered.length+' من '+platformPaymentRequestsCache.length+' طلب.';
 }
 async function loadPlatformPaymentRequests(){
@@ -1289,11 +1305,13 @@ async function loadPlatformPaymentRequests(){
  if(!rows||currentRole!=='super_admin'||!supabaseClient)return;
  rows.innerHTML='<tr><td colspan="6" class="empty">جارٍ تحميل الطلبات...</td></tr>';
  try{
-  const [pr,biz]=await Promise.all([
-   supabaseClient.from('payment_requests').select('id,business_id,amount,wallet_number,transaction_reference,status,submitted_at,reviewed_at,reviewed_by,admin_notes').order('submitted_at',{ascending:false}).limit(100),
-   supabaseClient.from('businesses').select('id,name,phone,email,address,owner_name')
+  const [pr,biz,plans]=await Promise.all([
+   supabaseClient.from('payment_requests').select('id,business_id,plan_id,amount,wallet_number,transaction_reference,status,submitted_at,reviewed_at,reviewed_by,admin_notes').order('submitted_at',{ascending:false}).limit(100),
+   supabaseClient.from('businesses').select('id,name,phone,email,address,owner_name'),
+   supabaseClient.from('plans').select('id,name,price,duration_days,max_branches')
   ]);
-  if(pr.error)throw pr.error;if(biz.error)throw biz.error;
+  if(pr.error)throw pr.error;if(biz.error)throw biz.error;if(plans.error)throw plans.error;
+  platformPaymentPlans=new Map((plans.data||[]).map(x=>[x.id,x]));
   const businesses=new Map((biz.data||[]).map(x=>[x.id,x]));
   platformPaymentRequestsCache=(pr.data||[]).map(x=>({...x,business:businesses.get(x.business_id)||null,businessName:businesses.get(x.business_id)?.name||x.business_id}));
   renderPlatformPaymentRequests();
@@ -1307,7 +1325,7 @@ function openPlatformPaymentDetails(id){
  const status={pending:'بانتظار المراجعة',approved:'مقبول',rejected:'مرفوض'}[x.status]||x.status||'—';
  const fields=[
   ['النشاط',x.businessName],['اسم المالك',b.owner_name],['هاتف النشاط',b.phone],['البريد الإلكتروني',b.email],['العنوان',b.address],
-  ['المبلغ',Number(x.amount||0).toLocaleString('ar-EG')+' جنيه'],['رقم العملية',x.transaction_reference],['رقم المحفظة',x.wallet_number],
+  ['الباقة',platformPaymentPlans.get(x.plan_id)?.name||'باقة غير معروفة'],['المدة',platformPaymentPlans.get(x.plan_id)?.duration_days?Number(platformPaymentPlans.get(x.plan_id).duration_days)+' يوم':'—'],['حد الفروع',platformPaymentPlans.get(x.plan_id)?.max_branches?Number(platformPaymentPlans.get(x.plan_id).max_branches)+' فروع':'—'],['المبلغ',Number(x.amount||0).toLocaleString('ar-EG')+' جنيه'],['رقم العملية',x.transaction_reference],['رقم المحفظة',x.wallet_number],
   ['حالة الطلب',status],['تاريخ تقديم الطلب',x.submitted_at?new Date(x.submitted_at).toLocaleString('ar-EG'):'—'],
   ['تاريخ المراجعة',x.reviewed_at?new Date(x.reviewed_at).toLocaleString('ar-EG'):'—'],
   ['معرّف المسؤول عن المراجعة',x.reviewed_by||'—'],['ملاحظات الإدارة',x.admin_notes||'لا توجد ملاحظات']
@@ -1318,10 +1336,11 @@ function openPlatformPaymentDetails(id){
 async function reviewPlatformPayment(id,decision,button){
  if(currentRole!=='super_admin'||!supabaseClient)return;
  const approved=decision==='approved';
- if(!confirm(approved?'هل تحققت من وصول 299 جنيهًا إلى المحفظة وتريد اعتماد الدفع وتفعيل الاشتراك 30 يومًا؟':'هل تريد رفض طلب الدفع؟'))return;
+ const plan=platformPaymentPlans.get(platformPaymentRequestsCache.find(x=>x.id===id)?.plan_id);
+ if(!confirm(approved?'هل تحققت من وصول '+Number(platformPaymentRequestsCache.find(x=>x.id===id)?.amount||0).toLocaleString('ar-EG')+' جنيه إلى المحفظة وتريد اعتماد باقة '+(plan?.name||'الاشتراك')+' لمدة '+(plan?.duration_days||'—')+' يوم؟':'هل تريد رفض طلب الدفع؟'))return;
  button.disabled=true;
  try{
-  const requestBefore=await supabaseClient.from('payment_requests').select('id,business_id,amount,wallet_number,transaction_reference,status,submitted_at').eq('id',id).maybeSingle();
+  const requestBefore=await supabaseClient.from('payment_requests').select('id,business_id,plan_id,amount,wallet_number,transaction_reference,status,submitted_at').eq('id',id).maybeSingle();
   if(requestBefore.error)throw requestBefore.error;
   if(!requestBefore.data)throw new Error('طلب الدفع غير موجود.');
   const req=requestBefore.data;
@@ -1331,7 +1350,7 @@ async function reviewPlatformPayment(id,decision,button){
   await logPlatformAction(approved?'payment_request.approved':'payment_request.rejected',{
    decision:approved?'approved':'rejected',business_name:businessResult.data?.name||null,
    request_id:req.id,amount:req.amount,wallet_number:req.wallet_number,
-   transaction_reference:req.transaction_reference,submitted_at:req.submitted_at,
+   transaction_reference:req.transaction_reference,plan_id:req.plan_id,plan_name:platformPaymentPlans.get(req.plan_id)?.name||null,submitted_at:req.submitted_at,
    previous_status:req.status
   },req.business_id);
   alert(approved?'تم اعتماد الدفع وتحديث الاشتراك.':'تم رفض طلب الدفع.');
