@@ -676,6 +676,10 @@ function showBranchInviteSetup(){
  document.querySelector('.app').style.display='none';
  document.getElementById('customerPortal').style.display='none';
  document.getElementById('branchStaffPortal').style.display='none';
+ const ownerInvite=localStorage.getItem('wafy_staff_login_mode')==='business_owner';
+ document.querySelector('#branchInviteSetup .brand small').textContent=ownerInvite?'Business owner invitation':'Branch staff invitation';
+ document.querySelector('#branchInviteSetup h2').textContent=ownerInvite?'إكمال تفعيل حساب صاحب النشاط':'تفعيل حساب موظف الفرع';
+ document.querySelector('#branchInviteSetup p').textContent=ownerInvite?'تم قبول دعوة ملكية النشاط. أنشئ كلمة مرورك لإكمال تفعيل الحساب.':'تم قبول دعوة الفرع. أنشئ كلمة مرورك لإكمال تفعيل الحساب.';
  document.getElementById('branchInviteSetup').style.display='block';
 }
 async function loadBranchStaffPortal(){
