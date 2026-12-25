@@ -144,6 +144,16 @@
 <div class="auth-cloud-status" id="authCloudStatus" role="status" aria-live="polite">جارٍ تهيئة الاتصال الآمن...</div><div class="auth-error" id="authError" role="alert"></div><button type="button" class="secondary" id="customerModeBtn" style="width:100%;margin-top:12px">أنا عميل وأريد الدخول بالبريد الإلكتروني</button>
 <div id="customerOtpBox" style="display:none;margin-top:14px"><p>أدخل البريد الإلكتروني المسجل لدى المعمل. سنرسل لك رابط دخول على بريدك، بدون SMS.</p><label>البريد الإلكتروني<input id="customerEmail" type="email" autocomplete="email" placeholder="name@example.com"></label><button class="primary" id="sendCustomerOtp" type="button" style="width:100%">إرسال رابط الدخول</button><div id="customerOtpVerify" style="display:none;font-size:12px;line-height:1.7;color:#087f82;margin-top:10px">تم إرسال رابط الدخول. افتح بريدك واضغط على الرابط، وسيتم فتح بطاقة WAFY تلقائياً.</div><button class="secondary" id="backToStaffLogin" type="button" style="width:100%;margin-top:8px">العودة لدخول الإدارة</button></div>
 <div class="auth-meta">لن يتم إنشاء حساب جديد من هذه الشاشة. لا تشارك كلمة المرور أو مفاتيح سرية مع أي شخص.</div><button type="button" class="secondary" id="backToLanding" style="width:100%;margin-top:10px">العودة للصفحة الرئيسية</button></div></div>
+<div id="wafyInvitationAccept" style="display:none;position:fixed;inset:0;z-index:20003;background:#f3f8fc;overflow:auto;padding:22px">
+ <div class="panel" style="max-width:480px;margin:40px auto">
+  <div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Invitation confirmation</small></div></div>
+  <h2>قبول دعوة الانضمام</h2>
+  <p id="wafyInvitationAcceptDescription">تم العثور على دعوة مرتبطة بهذا الحساب. راجع البريد الإلكتروني ثم اضغط قبول الدعوة للانضمام.</p>
+  <div id="wafyInvitationAcceptMessage" class="auth-cloud-status" role="status" aria-live="polite">لم يتم منح الصلاحية بعد. يلزم تأكيد قبولك للدعوة.</div>
+  <button class="primary" id="wafyInvitationAcceptButton" type="button" style="width:100%">قبول الدعوة والانضمام</button>
+  <button class="secondary" id="wafyInvitationRejectButton" type="button" style="width:100%;margin-top:9px">ليس الآن / تسجيل الخروج</button>
+ </div>
+</div>
 <div id="branchInviteSetup" style="display:none;position:fixed;inset:0;z-index:20003;background:#f3f8fc;overflow:auto;padding:22px">
  <div class="panel" style="max-width:480px;margin:40px auto">
   <div class="brand"><div class="brandmark">W</div><div><strong style="color:#073b67">WAFY</strong><small style="color:#71869a">Branch staff invitation</small></div></div>
@@ -645,12 +655,31 @@ function showPasswordRecoverySetup(){
  document.getElementById('branchStaffPortal').style.display='none';
  document.getElementById('passwordRecoverySetup').style.display='block';
 }
+function showInvitationAccept(){
+ document.getElementById('wafyLanding').style.display='none';
+ document.getElementById('authGate').style.display='none';
+ document.querySelector('.app').style.display='none';
+ document.getElementById('customerPortal').style.display='none';
+ document.getElementById('branchInviteSetup').style.display='none';
+ document.getElementById('branchStaffPortal').style.display='none';
+ document.getElementById('passwordRecoverySetup').style.display='none';
+ document.getElementById('wafyInvitationAccept').style.display='block';
+ const invite=getWafyInvitationParams();
+ document.getElementById('wafyInvitationAcceptDescription').textContent=
+  invite.kind==='business_owner'
+   ?'تم إرسال دعوة لتصبح مالكًا للنشاط. راجع البريد والحساب المستخدم، ثم اضغط قبول الدعوة لإتمام إنشاء النشاط وربط صلاحية المالك.'
+   :'تم إرسال دعوة للانضمام إلى فرع. راجع البريد والحساب المستخدم، ثم اضغط قبول الدعوة للانضمام إلى الفرع.';
+}
 function showBranchInviteSetup(){
  document.getElementById('wafyLanding').style.display='none';
  document.getElementById('authGate').style.display='none';
  document.querySelector('.app').style.display='none';
  document.getElementById('customerPortal').style.display='none';
  document.getElementById('branchStaffPortal').style.display='none';
+ const ownerInvite=localStorage.getItem('wafy_staff_login_mode')==='business_owner';
+ document.querySelector('#branchInviteSetup .brand small').textContent=ownerInvite?'Business owner invitation':'Branch staff invitation';
+ document.querySelector('#branchInviteSetup h2').textContent=ownerInvite?'إكمال تفعيل حساب صاحب النشاط':'تفعيل حساب موظف الفرع';
+ document.querySelector('#branchInviteSetup p').textContent=ownerInvite?'تم قبول دعوة ملكية النشاط. أنشئ كلمة مرورك لإكمال تفعيل الحساب.':'تم قبول دعوة الفرع. أنشئ كلمة مرورك لإكمال تفعيل الحساب.';
  document.getElementById('branchInviteSetup').style.display='block';
 }
 async function loadBranchStaffPortal(){
@@ -742,25 +771,7 @@ async function verifyOwner(session,requestedMode=staffLoginMode){
   }
   const expectedMode=invite.kind==='business_owner'?'business_owner':'branch_staff';
   staffLoginMode=expectedMode;localStorage.setItem('wafy_staff_login_mode',expectedMode);
-  branchInviteCompletionInProgress=true;
-  authGate.style.display='grid';
-  showAuthError('جارٍ التحقق من رابط الدعوة والبريد الإلكتروني...');
-  try{
-   const accepted=await acceptWafyInvitation(session);
-   branchInviteCompletionInProgress=false;
-   if(accepted.requiresPasswordSetup){
-    showBranchInviteSetup();
-    const message=document.getElementById('branchInviteMessage');
-    message.style.display='block';
-    message.textContent='تم التحقق من الدعوة وإضافة الصلاحية بأمان. اختر كلمة مرور لحسابك لإكمال الإعداد.';
-    return;
-   }
-   await verifyOwner(session,accepted.mode);
-  }catch(inviteError){
-   branchInviteCompletionInProgress=false;
-   authGate.style.display='grid';
-   showAuthError('تعذر قبول الدعوة: '+(inviteError?.message||inviteError)+' إذا كنت مسجلاً ببريد مختلف، سجّل الخروج ثم ادخل بالحساب المدعو.');
-  }
+  showInvitationAccept();
   return;
  }
  const acceptedInvitationUserId=sessionStorage.getItem('wafy_invitation_accepted_user_id');
@@ -889,6 +900,48 @@ document.getElementById('platformLoginMode').addEventListener('click',()=>{staff
    setAuthStatus('تم تسجيل الدخول والتحقق من الحساب.','ok');
   }catch(err){showAuthError('تعذر تسجيل الدخول: '+(err?.message||String(err)));setAuthStatus('لم يكتمل تسجيل الدخول. راجع رسالة الخطأ وحاول مرة أخرى.','error')}
   finally{setAuthBusy(false)}
+});
+document.getElementById('wafyInvitationAcceptButton').addEventListener('click',async()=>{
+ const button=document.getElementById('wafyInvitationAcceptButton');
+ const message=document.getElementById('wafyInvitationAcceptMessage');
+ button.disabled=true;button.textContent='جارٍ قبول الدعوة...';
+ message.className='auth-cloud-status';message.textContent='جارٍ التحقق من الدعوة والبريد الإلكتروني...';
+ branchInviteCompletionInProgress=true;
+ try{
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  const session=sessionData.session;
+  if(!session?.user?.email)throw new Error('انتهت جلسة الدخول. سجّل الدخول بالحساب الذي استقبل الدعوة.');
+  const accepted=await acceptWafyInvitation(session);
+  branchInviteCompletionInProgress=false;
+  document.getElementById('wafyInvitationAccept').style.display='none';
+  if(accepted.requiresPasswordSetup){
+   showBranchInviteSetup();
+   const setupMessage=document.getElementById('branchInviteMessage');
+   setupMessage.style.display='block';
+   setupMessage.className='auth-cloud-status ok';
+   setupMessage.textContent='تم قبول الدعوة بنجاح. أنشئ كلمة مرورك لإكمال تفعيل الحساب.';
+   return;
+  }
+  await verifyOwner(session,accepted.mode);
+ }catch(error){
+  branchInviteCompletionInProgress=false;
+  message.className='auth-cloud-status error';
+  message.textContent='لم يتم قبول الدعوة: '+(error?.message||String(error));
+  button.disabled=false;button.textContent='إعادة المحاولة';
+ }
+});
+document.getElementById('wafyInvitationRejectButton').addEventListener('click',async()=>{
+ const button=document.getElementById('wafyInvitationRejectButton');
+ button.disabled=true;
+ try{await supabaseClient.auth.signOut();}catch(_){}
+ sessionStorage.removeItem('wafy_pending_invitation_id');
+ sessionStorage.removeItem('wafy_pending_invitation_token');
+ sessionStorage.removeItem('wafy_pending_invitation_kind');
+ document.getElementById('wafyInvitationAccept').style.display='none';
+ document.getElementById('authGate').style.display='grid';
+ showAuthError('لم يتم قبول الدعوة. يمكنك تسجيل الدخول لاحقًا من رابط الدعوة نفسه ما دام صالحًا.');
+ button.disabled=false;
 });
 document.getElementById('branchInvitePasswordForm').addEventListener('submit',async e=>{
  e.preventDefault();
