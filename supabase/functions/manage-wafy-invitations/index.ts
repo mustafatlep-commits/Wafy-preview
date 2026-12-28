@@ -75,6 +75,47 @@ Deno.serve(async (req: Request) => {
       return json(200, { success: true, invitations: data ?? [] }, origin);
     }
 
+    if (action === "list_members") {
+      const branchId = typeof body.branch_id === "string" ? body.branch_id : "";
+      if (!/^[0-9a-f-]{36}$/i.test(branchId)) return json(400, { error: "فرع غير صالح." }, origin);
+      const { data: branch, error: branchError } = await admin.from("branches")
+        .select("id,business_id,is_active").eq("id", branchId).maybeSingle();
+      if (branchError || !branch || !branch.is_active) return json(404, { error: "الفرع غير موجود أو غير نشط." }, origin);
+      const [bm, manager] = await Promise.all([
+        admin.from("business_members").select("role").eq("business_id", branch.business_id)
+          .eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
+        admin.from("branch_members").select("role").eq("business_id", branch.business_id)
+          .eq("branch_id", branchId).eq("user_id", caller.id).eq("is_active", true).maybeSingle(),
+      ]);
+      if (bm.error || manager.error) return json(503, { error: "تعذر التحقق من صلاحيات الفرع." }, origin);
+      const businessAdmin = ["owner", "admin"].includes(bm.data?.role ?? "");
+      const branchManager = manager.data?.role === "manager";
+      if (!platform && !businessAdmin && !branchManager) return json(403, { error: "ليس لديك صلاحية عرض فريق هذا الفرع." }, origin);
+      let membersQuery = admin.from("branch_members")
+        .select("branch_id,user_id,role,is_active,created_at")
+        .eq("business_id", branch.business_id).eq("branch_id", branchId)
+        .order("created_at", { ascending: true });
+      if (branchManager && !platform && !businessAdmin) membersQuery = membersQuery.eq("role", "staff");
+      const { data: members, error: membersError } = await membersQuery;
+      if (membersError) return json(503, { error: "تعذر تحميل أعضاء الفرع." }, origin);
+      const enriched = await Promise.all((members ?? []).map(async (member) => {
+        const { data: userResult, error: userError } = await admin.auth.admin.getUserById(member.user_id);
+        if (userError || !userResult.user) {
+          return { ...member, email: null, display_name: "حساب موظف" };
+        }
+        const user = userResult.user;
+        const metadata = user.user_metadata ?? {};
+        const displayName = [metadata.full_name, metadata.name, metadata.display_name]
+          .find((value) => typeof value === "string" && value.trim()) as string | undefined;
+        return {
+          ...member,
+          email: user.email ?? null,
+          display_name: displayName?.trim() || user.email || "حساب موظف",
+        };
+      }));
+      return json(200, { success: true, members: enriched }, origin);
+    }
+
     if (action === "revoke") {
       const invitationId = typeof body.invitation_id === "string" ? body.invitation_id : "";
       if (!/^[0-9a-f-]{36}$/i.test(invitationId)) return json(400, { error: "دعوة غير صالحة." }, origin);
