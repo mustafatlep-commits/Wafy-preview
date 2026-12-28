@@ -399,10 +399,10 @@ async function loadBranchWorkspaceData(branch){
 }
 async function loadBranchStaffManagedMembers(branchId){
  const body=document.getElementById('branchStaffManagedMembers');if(!body)return;
- const {data,error}=await supabaseClient.from('branch_members')
-  .select('branch_id,user_id,role,is_active').eq('branch_id',branchId).order('created_at',{ascending:true});
- if(error)throw error;
- body.innerHTML=(data||[]).map(m=>'<tr><td dir="ltr">'+safe(m.user_id)+'</td><td>'+(m.is_active?'نشط':'موقوف')+'</td><td>'+(m.role==='staff'?'<button class="secondary" type="button" data-branch-staff-toggle="1" data-branch-id="'+safe(m.branch_id)+'" data-user-id="'+safe(m.user_id)+'" data-active="'+String(!m.is_active)+'">'+(m.is_active?'إيقاف':'إعادة تفعيل')+'</button>':'مسؤول فرع')+'</td></tr>').join('')||'<tr><td colspan="3" class="empty">لا يوجد موظفون لهذا الفرع.</td></tr>';
+ body.innerHTML='<tr><td colspan="3" class="empty">جارٍ تحميل فريق الفرع...</td></tr>';
+ const {data,error}=await supabaseClient.functions.invoke('manage-wafy-invitations',{body:{action:'list_members',branch_id:branchId}});
+ if(error)throw error;if(!data?.success)throw new Error(data?.error||'تعذر تحميل فريق الفرع.');
+ body.innerHTML=(data.members||[]).map(m=>'<tr><td><b>'+safe(m.display_name||m.email||'حساب موظف')+'</b><div class="muted" dir="ltr">'+safe(m.email||'')+'</div></td><td>'+(m.is_active?'نشط':'موقوف')+'</td><td>'+(m.role==='staff'?'<button class="secondary" type="button" data-branch-staff-toggle="1" data-branch-id="'+safe(m.branch_id)+'" data-user-id="'+safe(m.user_id)+'" data-active="'+String(!m.is_active)+'">'+(m.is_active?'إيقاف':'إعادة تفعيل')+'</button>':'مسؤول فرع')+'</td></tr>').join('')||'<tr><td colspan="3" class="empty">لا يوجد موظفون لهذا الفرع.</td></tr>';
 }
 function renderBranchCustomerBalance(){
  const id=document.getElementById('branchCustomerSelector')?.value;
@@ -423,7 +423,7 @@ function branchAdminMarkup(prefix){
  '<label class="field">الدور<select id="'+prefix+'BranchMemberRole"><option value="manager">مسؤول فرع</option><option value="staff">موظف</option></select></label></div>'+
  '<button class="primary" type="button" data-branch-action="invite" data-prefix="'+prefix+'">إرسال الدعوة وتعيين الصلاحية</button>'+
  '<div class="muted" id="'+prefix+'BranchMemberStatus" role="status" style="margin-top:9px">اختر الفرع وأدخل البريد الإلكتروني.</div>'+
- '<div class="tablewrap" style="margin-top:10px"><table class="data"><thead><tr><th>معرّف حساب الموظف</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'BranchMemberRows"></tbody></table></div></div>'+'<div class="panel" style="margin-top:14px"><div class="panelhead"><h4>الدعوات المعلقة لهذا الفرع</h4><button class="secondary" type="button" data-branch-action="pending-refresh" data-prefix="'+prefix+'">تحديث</button></div><div class="muted" id="'+prefix+'PendingInvitationsStatus">يمكن إلغاء الدعوة قبل قبولها.</div><div class="tablewrap"><table class="data"><thead><tr><th>البريد الإلكتروني</th><th>الدور</th><th>تاريخ الدعوة</th><th>تنتهي في</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'PendingInvitationsRows"><tr><td colspan="5" class="empty">اختر فرعًا لعرض الدعوات.</td></tr></tbody></table></div></div>'
+ '<div class="tablewrap" style="margin-top:10px"><table class="data"><thead><tr><th>الموظف</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'BranchMemberRows"></tbody></table></div></div>'+'<div class="panel" style="margin-top:14px"><div class="panelhead"><h4>الدعوات المعلقة لهذا الفرع</h4><button class="secondary" type="button" data-branch-action="pending-refresh" data-prefix="'+prefix+'">تحديث</button></div><div class="muted" id="'+prefix+'PendingInvitationsStatus">يمكن إلغاء الدعوة قبل قبولها.</div><div class="tablewrap"><table class="data"><thead><tr><th>البريد الإلكتروني</th><th>الدور</th><th>تاريخ الدعوة</th><th>تنتهي في</th><th>الإجراء</th></tr></thead><tbody id="'+prefix+'PendingInvitationsRows"><tr><td colspan="5" class="empty">اختر فرعًا لعرض الدعوات.</td></tr></tbody></table></div></div>'
 }
 async function loadBranchAdminPanel(businessId,prefix){
  if(prefix!=='business')return;
@@ -489,10 +489,12 @@ async function revokePendingInvitation(invitationId,statusElement,refresh){
 async function loadBranchAdminMembers(businessId,prefix,branchId){
  const body=document.getElementById(prefix+'BranchMemberRows');if(!body)return;
  if(!branchId){body.innerHTML='<tr><td colspan="4" class="empty">اختر فرعًا نشطًا.</td></tr>';return;}
- const {data,error}=await supabaseClient.from('branch_members')
-  .select('branch_id,user_id,role,is_active').eq('business_id',businessId).eq('branch_id',branchId).order('created_at',{ascending:true});
- if(error){body.innerHTML='<tr><td colspan="4" class="empty">تعذر تحميل الموظفين: '+safe(error.message)+'</td></tr>';return;}
- body.innerHTML=(data||[]).length?data.map(m=>'<tr><td dir="ltr">'+safe(m.user_id)+'</td><td>'+(m.role==='manager'?'مسؤول فرع':'موظف')+'</td><td>'+(m.is_active?'نشط':'موقوف')+'</td><td><button class="secondary" type="button" data-branch-action="member-toggle" data-prefix="'+prefix+'" data-branch-id="'+safe(m.branch_id)+'" data-user-id="'+safe(m.user_id)+'" data-role="'+safe(m.role)+'" data-active="'+String(!m.is_active)+'">'+(m.is_active?'إيقاف':'إعادة تفعيل')+'</button></td></tr>').join(''):'<tr><td colspan="4" class="empty">لا يوجد موظفون مسجلون لهذا الفرع.</td></tr>';
+ body.innerHTML='<tr><td colspan="4" class="empty">جارٍ تحميل فريق الفرع...</td></tr>';
+ try{
+  const {data,error}=await supabaseClient.functions.invoke('manage-wafy-invitations',{body:{action:'list_members',branch_id:branchId}});
+  if(error)throw error;if(!data?.success)throw new Error(data?.error||'تعذر تحميل أعضاء الفرع.');
+  body.innerHTML=(data.members||[]).length?data.members.map(m=>'<tr><td><b>'+safe(m.display_name||m.email||'حساب موظف')+'</b><div class="muted" dir="ltr">'+safe(m.email||'')+'</div></td><td>'+(m.role==='manager'?'مسؤول فرع':'موظف')+'</td><td>'+(m.is_active?'نشط':'موقوف')+'</td><td><button class="secondary" type="button" data-branch-action="member-toggle" data-prefix="'+prefix+'" data-branch-id="'+safe(m.branch_id)+'" data-user-id="'+safe(m.user_id)+'" data-role="'+safe(m.role)+'" data-active="'+String(!m.is_active)+'">'+(m.is_active?'إيقاف':'إعادة تفعيل')+'</button></td></tr>').join(''):'<tr><td colspan="4" class="empty">لا يوجد موظفون مسجلون لهذا الفرع.</td></tr>';
+ }catch(error){body.innerHTML='<tr><td colspan="4" class="empty">تعذر تحميل الموظفين: '+safe(error.message||error)+'</td></tr>';}
 }
 async function handleBranchAdminAction(button){
  const prefix=button.dataset.prefix,businessId=prefix==='business'?cloudBusinessId:null;
