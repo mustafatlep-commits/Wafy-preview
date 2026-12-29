@@ -72,7 +72,7 @@ jobs:
           if "platform_admins:'user_id'" not in backup:
               raise SystemExit("platform_admins primary-key mapping is missing")
           validator_start = app.find("function inspectPlatformBackup(")
-          validator_end = app.find("\\nlet platformExportSnapshot", validator_start)
+          validator_end = app.find("\nlet platformExportSnapshot", validator_start)
           if validator_start < 0 or validator_end < 0:
               raise SystemExit("Platform backup validator not found")
           validator = app[validator_start:validator_end]
