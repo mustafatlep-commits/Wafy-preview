@@ -370,16 +370,19 @@ async function loadBranchWorkspaceData(branch){
    ?redemptionsResult.data.map(r=>'<div style="padding:7px 0;border-bottom:1px solid #e5edf4">'+safe(r.status)+' · '+Number(r.points_spent||0)+' نقطة · '+safe(new Date(r.created_at).toLocaleString('ar-EG'))+'</div>').join('')
    :'لا توجد عمليات استبدال لهذا الفرع.';
  }
- const [customersResult,accountsResult,rewardsResult,pointRulesResult]=await Promise.all([
+ const [customersResult,accountsResult,rewardsResult,pointRulesResult,businessSettingsResult]=await Promise.all([
   supabaseClient.from('customers').select('id,full_name,phone,email').eq('business_id',branch.business_id).order('created_at',{ascending:false}),
   supabaseClient.from('loyalty_accounts').select('id,customer_id,points_balance,card_number').eq('business_id',branch.business_id),
   supabaseClient.from('rewards').select('id,name,points_required').eq('business_id',branch.business_id).eq('is_active',true).order('points_required'),
-  supabaseClient.from('business_point_rules').select('amount,points,sort_order').eq('business_id',branch.business_id).order('sort_order',{ascending:true}).order('amount',{ascending:true})
+  supabaseClient.from('business_point_rules').select('amount,points,sort_order').eq('business_id',branch.business_id).order('sort_order',{ascending:true}).order('amount',{ascending:true}),
+  supabaseClient.from('businesses').select('minimum_redemption_balance').eq('id',branch.business_id).maybeSingle()
  ]);
  if(customersResult.error)throw customersResult.error;
  if(accountsResult.error)throw accountsResult.error;
  if(rewardsResult.error)throw rewardsResult.error;
  if(pointRulesResult.error)throw pointRulesResult.error;
+ if(businessSettingsResult.error)throw businessSettingsResult.error;
+ state.min=Math.max(1,Number(businessSettingsResult.data?.minimum_redemption_balance)||100);
  state.pointRules=(pointRulesResult.data||[]).map(r=>({amount:Number(r.amount),points:Number(r.points)}));
  state.pointRulesBusinessId=branch.business_id;
  const accountByCustomer=new Map((accountsResult.data||[]).map(a=>[a.customer_id,a]));
