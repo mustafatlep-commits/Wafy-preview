@@ -1,0 +1,75 @@
+name: WAFY platform backup checks
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+jobs:
+  backup-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check inline JavaScript syntax and backup pagination invariants
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class InlineScripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.current = None
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.current = (attrs.get("type", "").lower(), "src" in attrs, [])
+
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current[2].append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.current is not None:
+                      kind, external, chunks = self.current
+                      if not external and kind in ("", "text/javascript", "application/javascript", "module"):
+                          source = "".join(chunks).strip()
+                          if source:
+                              self.scripts.append((kind, source))
+                      self.current = None
+
+          app = Path("index.html").read_text(encoding="utf-8")
+          parser = InlineScripts()
+          parser.feed(app)
+          if not parser.scripts:
+              raise SystemExit("No inline application scripts found")
+          with tempfile.TemporaryDirectory() as directory:
+              for index, (kind, source) in enumerate(parser.scripts):
+                  path = Path(directory) / f"inline-{index}{'.mjs' if kind == 'module' else '.js'}"
+                  path.write_text(source, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(path)], check=True)
+
+          start = app.find("async function createPlatformBackup(){")
+          end = app.find("\nfunction inspectPlatformBackup(", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Platform backup function not found")
+          backup = app[start:end]
+          for required in [".order(key,{ascending:true})", ".limit(500)", ".gt(key,lastKey)", "consistency:'best_effort_non_transactional'", "primaryKeys[table]"]:
+              if required not in backup:
+                  raise SystemExit(f"Backup keyset pagination invariant missing: {required}")
+          if ".range(" in backup:
+              raise SystemExit("Offset pagination is not allowed in platform backup export")
+          if "platform_admins:'user_id'" not in backup:
+              raise SystemExit("platform_admins primary-key mapping is missing")
+          print("Inline JavaScript syntax and backup keyset pagination checks passed")
+          PY
