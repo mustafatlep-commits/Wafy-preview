@@ -1500,8 +1500,33 @@ function inspectPlatformBackup(file){
    if(!backup||backup.format!=='WAFY_PLATFORM_BACKUP'||backup.version!==2||!backup.tables||!backup.record_counts)throw new Error('صيغة الملف غير معروفة أو بياناته الأساسية غير مكتملة.');
    if(required.some(name=>!Array.isArray(backup.tables[name])||backup.tables[name].some(row=>!row||typeof row!=='object'||Array.isArray(row))||backup.record_counts[name]!==backup.tables[name].length))throw new Error('بيانات أحد الجداول أو أعداد السجلات غير متطابقة.');
    if(!backup.created_at||Number.isNaN(Date.parse(backup.created_at)))throw new Error('تاريخ إنشاء النسخة غير صالح.');
-   const counts=required.map(name=>name+': '+backup.tables[name].length);
-   status.textContent='الملف سليم مبدئيًا من حيث البنية · تاريخ الإنشاء: '+(backup.created_at||'غير محدد')+' · '+counts.join(' · ')+'. لم يتم تعديل أي بيانات.';
+   const t=backup.tables;
+   const index=(table,key='id')=>{
+    const map=new Map();
+    for(const row of t[table]){
+     const value=row[key];
+     if(value===null||value===undefined||value==='')throw new Error('مفتاح أساسي مفقود في جدول '+table);
+     if(map.has(String(value)))throw new Error('مفتاح أساسي مكرر في جدول '+table);
+     map.set(String(value),row);
+    }
+    return map;
+   };
+   const businesses=index('businesses'),members=index('business_members'),branches=index('branches'),branchMembers=index('branch_members'),customers=index('customers'),accounts=index('loyalty_accounts'),rules=index('business_point_rules'),rewards=index('rewards'),transactions=index('point_transactions'),redemptions=index('reward_redemptions'),subscriptions=index('subscriptions'),plans=index('plans'),payments=index('payment_requests'),logs=index('audit_logs'),admins=index('platform_admins','user_id'),permissions=index('platform_admin_permissions');
+   const requireBusiness=(row,table)=>{if(!businesses.has(String(row.business_id)))throw new Error('مرجع نشاط غير موجود في جدول '+table);};
+   for(const row of members.values())requireBusiness(row,'business_members');
+   for(const row of branches.values())requireBusiness(row,'branches');
+   for(const row of branchMembers.values()){requireBusiness(row,'branch_members');const branch=branches.get(String(row.branch_id));if(!branch||String(branch.business_id)!==String(row.business_id))throw new Error('عضوية فرع تشير إلى فرع غير موجود أو نشاط مختلف');}
+   for(const row of customers.values())requireBusiness(row,'customers');
+   for(const row of accounts.values()){requireBusiness(row,'loyalty_accounts');const customer=customers.get(String(row.customer_id));if(!customer||String(customer.business_id)!==String(row.business_id))throw new Error('حساب ولاء يشير إلى عميل غير موجود أو نشاط مختلف');}
+   for(const row of rules.values())requireBusiness(row,'business_point_rules');
+   for(const row of rewards.values())requireBusiness(row,'rewards');
+   for(const row of transactions.values()){requireBusiness(row,'point_transactions');const account=accounts.get(String(row.loyalty_account_id));if(!account||String(account.business_id)!==String(row.business_id))throw new Error('معاملة نقاط تشير إلى حساب ولاء غير موجود أو نشاط مختلف');if(row.branch_id){const branch=branches.get(String(row.branch_id));if(!branch||String(branch.business_id)!==String(row.business_id))throw new Error('معاملة نقاط تشير إلى فرع غير صالح');}}
+   for(const row of redemptions.values()){requireBusiness(row,'reward_redemptions');const account=accounts.get(String(row.loyalty_account_id)),reward=rewards.get(String(row.reward_id));if(!account||String(account.business_id)!==String(row.business_id)||!reward||String(reward.business_id)!==String(row.business_id))throw new Error('عملية استبدال تشير إلى حساب أو مكافأة غير متطابقة مع النشاط');if(row.branch_id){const branch=branches.get(String(row.branch_id));if(!branch||String(branch.business_id)!==String(row.business_id))throw new Error('عملية استبدال تشير إلى فرع غير صالح');}}
+   for(const row of subscriptions.values()){requireBusiness(row,'subscriptions');if(row.plan_id&&!plans.has(String(row.plan_id)))throw new Error('اشتراك يشير إلى باقة غير موجودة');}
+   for(const row of payments.values()){requireBusiness(row,'payment_requests');if(row.plan_id&&!plans.has(String(row.plan_id)))throw new Error('طلب دفع يشير إلى باقة غير موجودة');}
+   for(const row of logs.values())if(row.business_id&&!businesses.has(String(row.business_id)))throw new Error('سجل تدقيق يشير إلى نشاط غير موجود');
+   const counts=required.map(name=>name+': '+t[name].length);
+   status.textContent='الملف اجتاز فحص البنية والمفاتيح الأساسية والعلاقات الداخلية · تاريخ الإنشاء: '+backup.created_at+' · '+counts.join(' · ')+'. لم يتم تعديل أي بيانات، ولا يعني ذلك أن الاستعادة متاحة.';
   }catch(error){status.textContent='تعذر اعتماد الملف: '+(error.message||error)+'. لم يتم تعديل أي بيانات.';}
  };
  reader.onerror=()=>{status.textContent='تعذرت قراءة الملف.';};
