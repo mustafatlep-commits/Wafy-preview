@@ -71,5 +71,13 @@ jobs:
               raise SystemExit("Offset pagination is not allowed in platform backup export")
           if "platform_admins:'user_id'" not in backup:
               raise SystemExit("platform_admins primary-key mapping is missing")
-          print("Inline JavaScript syntax and backup keyset pagination checks passed")
+          validator_start = app.find("function inspectPlatformBackup(")
+          validator_end = app.find("\\nlet platformExportSnapshot", validator_start)
+          if validator_start < 0 or validator_end < 0:
+              raise SystemExit("Platform backup validator not found")
+          validator = app[validator_start:validator_end]
+          for required in ["new Map()", "مفتاح أساسي مكرر", "index('platform_admins','user_id')", "حساب ولاء يشير إلى عميل", "معاملة نقاط تشير إلى حساب ولاء", "عملية استبدال تشير إلى حساب أو مكافأة"]:
+              if required not in validator:
+                  raise SystemExit(f"Backup relational validation invariant missing: {required}")
+          print("Inline JavaScript syntax, keyset pagination, and backup relational checks passed")
           PY
