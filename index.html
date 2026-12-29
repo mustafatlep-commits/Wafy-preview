@@ -507,11 +507,13 @@ async function handleBranchAdminAction(button){
  button.disabled=true;
  try{
   if(action==='clear-employees'){
-   if(!confirm('سيتم مسح جميع عضويات الموظفين ومسؤولي الفروع في هذا النشاط من كل الفروع، وإلغاء الدعوات المعلقة. لن تُحذف حسابات الدخول الشخصية أو عضوية صاحب النشاط. هل تريد المتابعة؟'))return;
+   const english=document.documentElement.lang==='en';
+   const clearMessage=english?'This clears all employee and branch-manager memberships across this business and revokes pending invitations. Personal login accounts and the business owner membership will remain. Continue?':'سيتم مسح جميع عضويات الموظفين ومسؤولي الفروع في هذا النشاط من كل الفروع، وإلغاء الدعوات المعلقة. لن تُحذف حسابات الدخول الشخصية أو عضوية صاحب النشاط. هل تريد المتابعة؟';
+   if(!confirm(clearMessage))return;
    const {data,error}=await supabaseClient.rpc('wafy_clear_business_employees',{p_business_id:businessId});
    if(error)throw error;if(!data?.success)throw new Error('لم يؤكد الخادم مسح الموظفين.');
    await loadBranchAdminPanel(businessId,prefix);
-   if(status)status.textContent='تم مسح '+Number(data.branch_members_removed||0)+' عضوية فرع و'+Number(data.business_members_removed||0)+' عضوية نشاط، وإلغاء '+Number(data.pending_invitations_revoked||0)+' دعوة معلقة.';
+   if(status)status.textContent=english?'Cleared '+Number(data.branch_members_removed||0)+' branch memberships and '+Number(data.business_members_removed||0)+' business memberships; revoked '+Number(data.pending_invitations_revoked||0)+' pending invitations.':'تم مسح '+Number(data.branch_members_removed||0)+' عضوية فرع و'+Number(data.business_members_removed||0)+' عضوية نشاط، وإلغاء '+Number(data.pending_invitations_revoked||0)+' دعوة معلقة.';
    return;
   }
   if(action==='create'){
@@ -1568,7 +1570,9 @@ async function deletePlatformBusiness(businessId){
  if(currentRole!=='super_admin'||!supabaseClient)return;
  const business=(platformExportSnapshot?.businesses||[]).find(x=>x.id===businessId);
  if(!business){alert('تعذر تحديد النشاط. حدّث بيانات المنصة ثم حاول مرة أخرى.');return;}
- const typed=prompt('حذف النشاط «'+business.name+'» نهائيًا؟\n\nسيتم حذف العملاء والأرصدة وحركات النقاط والاستبدالات والمكافآت والفروع والاشتراكات وطلبات الدفع والدعوات المرتبطة. لا يمكن التراجع. ستبقى حسابات المستخدمين الشخصية وسجل التدقيق محفوظين.\n\nاكتب اسم النشاط كما هو للتأكيد:');
+ const english=document.documentElement.lang==='en';
+ const message=english?'Permanently delete “'+business.name+'”?\n\nThis removes its customers, balances, point transactions, redemptions, rewards, branches, subscriptions, payment requests, and related invitations. This cannot be undone. Personal user accounts and platform audit history will be preserved.\n\nType the exact business name to confirm:':'حذف النشاط «'+business.name+'» نهائيًا؟\n\nسيتم حذف العملاء والأرصدة وحركات النقاط والاستبدالات والمكافآت والفروع والاشتراكات وطلبات الدفع والدعوات المرتبطة. لا يمكن التراجع. ستبقى حسابات المستخدمين الشخصية وسجل التدقيق محفوظين.\n\nاكتب اسم النشاط كما هو للتأكيد:';
+ const typed=prompt(message);
  if(typed!==business.name)return;
  const button=document.querySelector('[data-business-delete="'+businessId+'"]');
  if(button){button.disabled=true;button.textContent='جارٍ الحذف...';}
@@ -1576,8 +1580,8 @@ async function deletePlatformBusiness(businessId){
   const {data,error}=await supabaseClient.rpc('wafy_platform_delete_business',{p_business_id:businessId});
   if(error)throw error;if(!data?.success)throw new Error('لم يؤكد الخادم حذف النشاط.');
   await loadPlatformData();
-  alert('تم حذف النشاط «'+business.name+'» وبياناته المرتبطة نهائيًا. تم الاحتفاظ بسجل التدقيق وحسابات المستخدمين الشخصية.');
- }catch(err){if(button){button.disabled=false;button.textContent='حذف نهائي';}alert('تعذر حذف النشاط: '+(err.message||err));}
+  alert(english?'Business “'+business.name+'” and its linked data were permanently deleted. Platform audit history and personal user accounts were preserved.':'تم حذف النشاط «'+business.name+'» وبياناته المرتبطة نهائيًا. تم الاحتفاظ بسجل التدقيق وحسابات المستخدمين الشخصية.');
+ }catch(err){if(button){button.disabled=false;button.textContent='حذف نهائي';}alert(english?'Could not delete the business: '+(err.message||'Unknown error'):'تعذر حذف النشاط: '+(err.message||err));}
 }
 async function loadPlatformData(){
  if(currentRole!=='super_admin'||!supabaseClient)return;
