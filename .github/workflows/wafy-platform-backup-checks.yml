@@ -79,5 +79,16 @@ jobs:
           for required in ["new Map()", "مفتاح أساسي مكرر", "index('platform_admins','user_id')", "حساب ولاء يشير إلى عميل", "معاملة نقاط تشير إلى حساب ولاء", "عملية استبدال تشير إلى حساب أو مكافأة"]:
               if required not in validator:
                   raise SystemExit(f"Backup relational validation invariant missing: {required}")
-          print("Inline JavaScript syntax, keyset pagination, and backup relational checks passed")
+          for required in [
+              'data-branch-action="clear-employees"',
+              'data-business-delete=',
+              'wafy_clear_business_employees',
+              'wafy_platform_delete_business',
+              'This clears all employee and branch-manager memberships',
+              'Permanently delete',
+              'setCustomerArchived',
+          ]:
+              if required not in app:
+                  raise SystemExit(f"Employee/business deletion safety invariant missing: {required}")
+          print("Inline JavaScript syntax, backup integrity, employee clearing, and business deletion checks passed")
           PY
