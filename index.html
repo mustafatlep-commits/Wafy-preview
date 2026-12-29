@@ -1464,20 +1464,29 @@ async function createPlatformBackup(){
  const button=$('createPlatformBackup'),status=$('platformBackupStatus');button.disabled=true;button.textContent='جارٍ تجهيز النسخة...';status.textContent='جارٍ جلب بيانات المنصة من قاعدة البيانات...';
  try{
   const tables=['businesses','business_members','branches','branch_members','customers','loyalty_accounts','business_point_rules','rewards','point_transactions','reward_redemptions','subscriptions','plans','payment_requests','audit_logs','platform_admins','platform_admin_permissions'];
+  const primaryKeys={businesses:'id',business_members:'id',branches:'id',branch_members:'id',customers:'id',loyalty_accounts:'id',business_point_rules:'id',rewards:'id',point_transactions:'id',reward_redemptions:'id',subscriptions:'id',plans:'id',payment_requests:'id',audit_logs:'id',platform_admins:'user_id',platform_admin_permissions:'id'};
   const data={};
   for(const table of tables){
-   let rows=[],from=0,batch;
+   const key=primaryKeys[table];
+   if(!key)throw new Error('مفتاح ترتيب النسخ غير معرف للجدول '+table);
+   let rows=[],lastKey=null,batch;
    do{
-    const result=await supabaseClient.from(table).select('*').range(from,from+499);
+    let query=supabaseClient.from(table).select('*').order(key,{ascending:true}).limit(500);
+    if(lastKey!==null)query=query.gt(key,lastKey);
+    const result=await query;
     if(result.error)throw new Error('تعذر نسخ جدول '+table+': '+result.error.message);
-    batch=result.data||[];rows=rows.concat(batch);from+=batch.length;
+    batch=result.data||[];
+    if(batch.length&&batch.some(row=>row[key]===null||row[key]===undefined))throw new Error('مفتاح أساسي مفقود أثناء نسخ جدول '+table);
+    if(batch.length&&lastKey!==null&&String(batch[0][key])<=String(lastKey))throw new Error('تعذر ضمان ترتيب دفعات جدول '+table);
+    rows=rows.concat(batch);
+    if(batch.length)lastKey=batch[batch.length-1][key];
    }while(batch.length===500);
    data[table]=rows;
   }
-  const backup={format:'WAFY_PLATFORM_BACKUP',version:2,created_at:new Date().toISOString(),created_by:'super_admin',tables:data,record_counts:Object.fromEntries(Object.entries(data).map(([name,rows])=>[name,rows.length]))};
+  const backup={format:'WAFY_PLATFORM_BACKUP',version:2,created_at:new Date().toISOString(),created_by:'super_admin',consistency:'best_effort_non_transactional',tables:data,record_counts:Object.fromEntries(Object.entries(data).map(([name,rows])=>[name,rows.length]))};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json;charset=utf-8'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='WAFY-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-  status.textContent='تم إنشاء النسخة الاحتياطية بنجاح. '+tables.map(name=>name+': '+data[name].length).join(' · ')+'. احفظ الملف في مكان آمن.';
+  status.textContent='تم إنشاء النسخة الاحتياطية. '+tables.map(name=>name+': '+data[name].length).join(' · ')+'. ملاحظة: النسخة جُمعت على دفعات وليست لقطة ذرية واحدة؛ احفظ الملف في مكان آمن.';
  }catch(error){status.textContent='فشل إنشاء النسخة: '+(error.message||error);alert(status.textContent);}
  finally{button.disabled=false;button.textContent='إنشاء نسخة احتياطية JSON';}
 }
