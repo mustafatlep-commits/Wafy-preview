@@ -1571,7 +1571,7 @@ async function deletePlatformBusiness(businessId){
  const business=(platformExportSnapshot?.businesses||[]).find(x=>x.id===businessId);
  if(!business){alert('تعذر تحديد النشاط. حدّث بيانات المنصة ثم حاول مرة أخرى.');return;}
  const english=document.documentElement.lang==='en';
- const message=english?'Permanently delete “'+business.name+'”?\\n\\nThis removes its customers, balances, point transactions, redemptions, rewards, branches, subscriptions, payment requests, and related invitations. This cannot be undone. Personal user accounts and platform audit history will be preserved.\\n\\nType the exact business name to confirm:':'حذف النشاط «'+business.name+'» نهائيًا؟\\n\\nسيتم حذف العملاء والأرصدة وحركات النقاط والاستبدالات والمكافآت والفروع والاشتراكات وطلبات الدفع والدعوات المرتبطة. لا يمكن التراجع. ستبقى حسابات المستخدمين الشخصية وسجل التدقيق محفوظين.\\n\\nاكتب اسم النشاط كما هو للتأكيد:';
+ const message=english?'Permanently delete “'+business.name+'”?\n\nThis removes its customers, balances, point transactions, redemptions, rewards, branches, subscriptions, payment requests, and related invitations. This cannot be undone. Personal user accounts and platform audit history will be preserved.\n\nType the exact business name to confirm:':'حذف النشاط «'+business.name+'» نهائيًا؟\n\nسيتم حذف العملاء والأرصدة وحركات النقاط والاستبدالات والمكافآت والفروع والاشتراكات وطلبات الدفع والدعوات المرتبطة. لا يمكن التراجع. ستبقى حسابات المستخدمين الشخصية وسجل التدقيق محفوظين.\n\nاكتب اسم النشاط كما هو للتأكيد:';
  const typed=prompt(message);
  if(typed!==business.name)return;
  const button=document.querySelector('[data-business-delete="'+businessId+'"]');
