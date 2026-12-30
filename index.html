@@ -94,7 +94,7 @@
  .customer-filters{grid-template-columns:minmax(0,1fr);gap:7px}
 }
 
-</style></head><body>
+\nhtml[lang="en"] .app.platform-admin-mode .topbar .sub:after{content:"Manage businesses, members, and subscriptions";font-size:12px}\n</style></head><body>
 <div id="wafyLanding" class="landing">
   <header class="landing-header"><div class="brand"><div class="brandmark">W</div><div><strong>WAFY</strong><small>LOYALTY & REWARDS</small></div></div><button type="button" class="landing-share" id="landingShare">↗ مشاركة التطبيق</button></header>
   <main class="landing-main">
@@ -2745,11 +2745,92 @@ html[lang="en"]{direction:ltr}html[lang="en"] body,html[lang="en"] .app,html[lan
 "عدد النقاط (موجب للإضافة، سالب للخصم)":"Points (Positive to Add, Negative to Deduct)",
 "تأكيد التعديل اليدوي":"Confirm Manual Adjustment",
 "إعطاء مكافأة للعميل":"Grant Customer Reward",
-"تأكيد الاستبدال":"Confirm Redemption"
+"تأكيد الاستبدال":"Confirm Redemption",
+"WAFY - منصة إدارة برامج الولاء والعملاء والمكافآت.":"WAFY - Loyalty, customer, and rewards management platform.",
+"إدارة الأنشطة التجارية والمشاركين والاشتراكات":"Manage businesses, members, and subscriptions",
+"ملف المعمل":"Business Profile",
+"☁️ حالة السحابة: ":"☁️ Cloud status: ",
+"لا يوجد فرع نشط محدد":"No active branch selected",
+"تعذر الحفظ: ":"Could not save: ",
+"جارٍ تحميل بيانات النشاط...":"Loading business data...",
+"تم تحميل البيانات الموجودة من Supabase":"Existing data loaded from Supabase",
+"المزامنة العامة متاحة لصاحب النشاط وصاحب المنصة فقط. استخدم عمليات الفرع المخصصة.":"Global sync is available only to the business owner and platform owner. Use branch-specific operations.",
+"تم إيقاف المزامنة لحماية بيانات النشاط الحالي.":"Sync was stopped to protect the current business data.",
+"متصل — تمت مزامنة العملاء والأرصدة والمكافآت":"Connected — customers, balances, and rewards synced",
+"اختر باقة متاحة لعرض تفاصيلها.":"Select an available plan to view its details.",
+"لا توجد باقات اشتراك متاحة حاليًا.":"No subscription plans are currently available.",
+"آخر طلب: ":"Latest request: ",
+"قيد المراجعة":"Under review",
+"تم تأكيد الدفع":"Payment confirmed",
+"تم رفض الطلب":"Request rejected",
+"باقة سابقة":"Previous plan",
+" — رقم العملية ":" — Reference ",
+" جنيه.":" EGP.",
+"لم ترسل طلب دفع بعد.":"No payment request has been submitted yet.",
+"تعذر تحميل حالة الاشتراك أو الباقات أو الدفع: ":"Could not load subscription, plan, or payment status: ",
+"اختر باقة اشتراك متاحة أولاً.":"Select an available subscription plan first.",
+"اكتب رقم عملية التحويل الصحيح أولاً.":"Enter a valid transfer reference first.",
+"جارٍ إرسال الطلب...":"Submitting request...",
+"تم إرسال طلب ":"Submitted request for ",
+" بمبلغ ":" for ",
+" جنيه. سيظل الاشتراك كما هو حتى تراجع الإدارة التحويل وتؤكده.":" EGP. Your subscription will remain unchanged until administration reviews and confirms the transfer.",
+"تعذر إرسال الطلب: ":"Could not submit request: ",
+"باقة غير معروفة":"Unknown plan",
+"لا توجد طلبات تطابق البحث والفلاتر.":"No requests match the search and filters.",
+"لا توجد طلبات دفع.":"No payment requests.",
+"عدد النتائج: ":"Results: ",
+" طلب.":" request(s).",
+" طلب. لا تعتمد إلا بعد التحقق من التحويل في المحفظة.":" request(s). Approve only after confirming the transfer in the wallet.",
+"تأكد من تنفيذ إعدادات قاعدة البيانات الخاصة بمراجعة الدفع.":"Make sure the database setup for payment review has been applied.",
+"اسم المالك":"Owner Name",
+"هاتف النشاط":"Business Phone",
+"الباقة":"Plan",
+"المدة":"Duration",
+" يوم":" days",
+"حد الفروع":"Branch Limit",
+" فروع":" branches",
+"رقم المحفظة":"Wallet Number",
+"حالة الطلب":"Request Status",
+"تاريخ تقديم الطلب":"Submission Date",
+"تاريخ المراجعة":"Review Date",
+"معرّف المسؤول عن المراجعة":"Reviewer ID",
+"ملاحظات الإدارة":"Admin Notes",
+"لا توجد ملاحظات":"No notes",
+"هل تحققت من وصول ":"Have you confirmed receipt of ",
+" جنيه إلى المحفظة وتريد اعتماد باقة ":" EGP in the wallet and approve the ",
+"الاشتراك":"subscription",
+" لمدة ":" for ",
+" يوم؟":" days?",
+"هل تريد رفض طلب الدفع؟":"Do you want to reject this payment request?",
+"طلب الدفع غير موجود.":"Payment request not found.",
+"تم اعتماد الدفع وتحديث الاشتراك.":"Payment approved and subscription updated.",
+"تم رفض طلب الدفع.":"Payment request rejected.",
+"تعذر تنفيذ المراجعة: ":"Could not complete the review: ",
+"\\nتأكد من تنفيذ دالة SQL الخاصة بمراجعة الدفع.":"\\nMake sure the payment-review SQL function has been applied.",
+"تنبيه مهم: انتهت فترة التجربة المجانية لنشاطك. تواصل مع إدارة WAFY لتجديد الاشتراك واستمرار الخدمة.":"Important: Your free trial has ended. Contact WAFY administration to renew your subscription and continue the service.",
+"تنبيه: فترة التجربة المجانية لنشاطك تنتهي خلال ":"Alert: Your free trial ends in ",
+"أقل من ساعة":"Less than one hour",
+" ساعة":" hours",
+". تواصل مع إدارة WAFY قبل انتهائها لتجديد الاشتراك.":". Contact WAFY administration to renew before it ends.",
+"تعذر تحميل تنبيه فترة التجربة:":"Could not load the trial alert:",
+"لم يكتمل الربط: ":"Connection was not completed: ",
+" — لم نحذف بيانات هذا الجهاز.":" — No data was deleted from this device.",
+"تم تحميل ":"Loaded ",
+" عميل.":" customer(s).",
+"الرصيد الحالي: ":"Current balance: ",
+" نقطة · رقم البطاقة: ":" points · Card number: ",
+"تعذر تحميل الدعوات: ":"Could not load invitations: ",
+"التفاصيل: ":"Details: ",
+"قيمة المشتريات ":"Purchase amount ",
+"تم تحديث حالة الموظف.":"Employee status updated.",
+"تم قبول دعوة النشاط، لكن تعذر تحميل عضوية النشاط التي أُنشئت. لم نغيّر بيانات الحساب؛ أعد المحاولة بعد مراجعة صلاحيات القراءة.":"The business invitation was accepted, but the new business membership could not be loaded. No account data was changed; retry after checking read permissions.",
+"حساب Super Admin غير مرتبط بعضوية نشطة في معمل الشفاء.":"The Super Admin account is not linked to an active membership in Al-Shifa Lab.",
+"لم يتم العثور على عضوية المعمل لهذا الحساب.":"No lab membership was found for this account.",
+"لا توجد صلاحية لإدارة نشاط تجاري بهذا الحساب.":"This account does not have permission to manage a business."
 };
 let en=false;const originals=new WeakMap(),rendered=new WeakMap();let obs;
 function walk(n){if(n.nodeType===3){const current=n.nodeValue,previous=rendered.get(n);if(en){const source=previous!==undefined&&current===previous?(originals.get(n)??current):current;originals.set(n,source);const trim=source.trim();if(/[\u0600-\u06ff]/.test(trim)&&T[trim]){const lead=source.match(/^\s*/)[0],trail=source.match(/\s*$/)[0],next=lead+T[trim]+trail;if(current!==next)n.nodeValue=next;rendered.set(n,next);}else rendered.set(n,current);}else{const source=originals.get(n);if(source!==undefined&&current===previous)n.nodeValue=source;originals.delete(n);rendered.delete(n);}return;}if(n.nodeType!==1)return;for(const a of ['placeholder','title','aria-label','alt']){let v=n.getAttribute(a);if(v&&(T[v]||(en&&v.startsWith('تغيير باقة ')))){let k='wafyOriginal'+a;if(en){if(!n.dataset[k])n.dataset[k]=v;n.setAttribute(a,T[v]||('Change plan for '+v.slice('تغيير باقة '.length)));}else if(n.dataset[k]){n.setAttribute(a,n.dataset[k]);delete n.dataset[k];}}}n.childNodes.forEach(walk);}
-function apply(){document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';if(obs)obs.disconnect();walk(document.body);if(obs)obs.observe(document.body,{subtree:true,childList:true,characterData:true});let b=document.getElementById('langBtn');if(b){b.textContent=en?'عربي':'EN';b.setAttribute('aria-label',en?'Switch to Arabic':'Switch to English');}}
+function apply(){document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';if(obs)obs.disconnect();walk(document.body);const meta=document.querySelector('meta[name="description"]');if(meta){if(en){if(!meta.dataset.wafyOriginal)meta.dataset.wafyOriginal=meta.content;meta.content='WAFY - Loyalty, customer, and rewards management platform.';}else if(meta.dataset.wafyOriginal){meta.content=meta.dataset.wafyOriginal;delete meta.dataset.wafyOriginal;}}if(obs)obs.observe(document.body,{subtree:true,childList:true,characterData:true});let b=document.getElementById('langBtn');if(b){b.textContent=en?'عربي':'EN';b.setAttribute('aria-label',en?'Switch to Arabic':'Switch to English');}}
 function init(){let b=document.getElementById('langBtn');if(!b)return;en=localStorage.getItem('wafy-language')==='en';b.addEventListener('click',()=>{en=!en;localStorage.setItem('wafy-language',en?'en':'ar');apply();});obs=new MutationObserver(rs=>rs.forEach(r=>r.type==='characterData'?walk(r.target):r.addedNodes.forEach(walk)));apply();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
