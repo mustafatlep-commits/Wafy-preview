@@ -2833,7 +2833,8 @@ html[lang="en"]{direction:ltr}html[lang="en"] body,html[lang="en"] .app,html[lan
 " يوم · حتى ":" days · until ",
 " فروع نشطة":" active branches",
 " جنيه":" EGP",
-"إضافة نشاط جديد":"Add New Business"
+"إضافة نشاط جديد":"Add New Business",
+" تم استرجاع نتيجة عملية سابقة مؤكدة دون إضافة نقاط أو خصم جديد.":" A previously confirmed operation result was restored without adding points or making another deduction."
 };
 let en=false;const originals=new WeakMap(),rendered=new WeakMap();let obs;
 function walk(n){if(n.nodeType===3){const current=n.nodeValue,previous=rendered.get(n);if(en){const source=previous!==undefined&&current===previous?(originals.get(n)??current):current;originals.set(n,source);const trim=source.trim();if(/[\u0600-\u06ff]/.test(trim)&&T[trim]){const lead=source.match(/^\s*/)[0],trail=source.match(/\s*$/)[0],next=lead+T[trim]+trail;if(current!==next)n.nodeValue=next;rendered.set(n,next);}else rendered.set(n,current);}else{const source=originals.get(n);if(source!==undefined&&current===previous)n.nodeValue=source;originals.delete(n);rendered.delete(n);}return;}if(n.nodeType!==1)return;for(const a of ['placeholder','title','aria-label','alt']){let v=n.getAttribute(a);if(v&&(T[v]||(en&&v.startsWith('تغيير باقة ')))){let k='wafyOriginal'+a;if(en){if(!n.dataset[k])n.dataset[k]=v;n.setAttribute(a,T[v]||('Change plan for '+v.slice('تغيير باقة '.length)));}else if(n.dataset[k]){n.setAttribute(a,n.dataset[k]);delete n.dataset[k];}}}if(n instanceof HTMLInputElement&&['button','submit','reset'].includes(n.type)){if(en){if(!n.dataset.wafyOriginalValue)n.dataset.wafyOriginalValue=n.value;if(T[n.value])n.value=T[n.value];}else if(n.dataset.wafyOriginalValue!==undefined){n.value=n.dataset.wafyOriginalValue;delete n.dataset.wafyOriginalValue;}}n.childNodes.forEach(walk);}
