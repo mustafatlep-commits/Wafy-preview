@@ -113,13 +113,16 @@ jobs:
               "new MutationObserver",
               "characterData:true",
               "childList:true",
+              "attributes:true",
+              "attributeFilter:['placeholder','title','aria-label','alt']",
+              "else if(r.type==='attributes')walk(r.target)",
               "localStorage.getItem('wafy-language')",
               "localStorage.setItem('wafy-language'",
           ]:
               if required not in translation:
                   raise SystemExit(f"Dynamic language-switch invariant missing: {required}")
           sw = Path("sw.js").read_text(encoding="utf-8")
-          if 'CACHE_NAME = "wafy-shell-v51"' not in sw:
+          if 'CACHE_NAME = "wafy-shell-v52"' not in sw:
               raise SystemExit("Service worker cache version does not match translation release")
           print("English translation coverage and dynamic language-switch checks passed")
           print("Inline JavaScript syntax, backup integrity, employee clearing, and business deletion checks passed")
