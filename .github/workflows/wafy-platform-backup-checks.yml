@@ -102,7 +102,7 @@ jobs:
               '"تعذر تحميل الفروع:":"Could not load branches:"',
               '"عدد الدعوات المعلقة:":"Pending invitations:"',
               '"قيمة المشتريات":"Purchase amount"',
-              '"حالة السحابة":"Cloud status"',
+              '"☁️ حالة السحابة:":"☁️ Cloud status:"',
               '"تم إرسال طلب":"Submitted request"',
           ]:
               if required not in translation:
