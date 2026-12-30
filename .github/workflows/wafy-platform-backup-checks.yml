@@ -90,5 +90,37 @@ jobs:
           ]:
               if required not in app:
                   raise SystemExit(f"Employee/business deletion safety invariant missing: {required}")
+          # English translation regression checks: dictionary coverage and dynamic DOM updates.
+          translation_start = app.rfind('<script id="wafy-i18n">')
+          if translation_start < 0:
+              raise SystemExit("WAFY translation engine is missing")
+          translation = app[translation_start:]
+          for required in [
+              '"↗ مشاركة التطبيق":"↗ Share app"',
+              '"إدارة منصة WAFY":"WAFY platform administration"',
+              '"تم تحميل":"Loaded"',
+              '"تعذر تحميل الفروع:":"Could not load branches:"',
+              '"عدد الدعوات المعلقة:":"Pending invitations:"',
+              '"قيمة المشتريات":"Purchase amount"',
+              '"☁️ حالة السحابة:":"☁️ Cloud status:"',
+              '"تم إرسال طلب":"Submitted request"',
+          ]:
+              if required not in translation:
+                  raise SystemExit(f"English translation entry missing: {required}")
+          for required in [
+              "function translateText(source)",
+              "function walk(n)",
+              "new MutationObserver",
+              "characterData:true",
+              "childList:true",
+              "localStorage.getItem('wafy-language')",
+              "localStorage.setItem('wafy-language'",
+          ]:
+              if required not in translation:
+                  raise SystemExit(f"Dynamic language-switch invariant missing: {required}")
+          sw = Path("sw.js").read_text(encoding="utf-8")
+          if 'CACHE_NAME = "wafy-shell-v51"' not in sw:
+              raise SystemExit("Service worker cache version does not match translation release")
+          print("English translation coverage and dynamic language-switch checks passed")
           print("Inline JavaScript syntax, backup integrity, employee clearing, and business deletion checks passed")
           PY
