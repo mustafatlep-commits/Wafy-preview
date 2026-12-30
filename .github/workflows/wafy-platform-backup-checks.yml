@@ -107,6 +107,10 @@ jobs:
           ]:
               if required not in translation:
                   raise SystemExit(f"English translation entry missing: {required}")
+          if 'id="platformLangBtn"' not in app:
+              raise SystemExit("Platform Admin language switch is missing from the overview")
+          if "platformLangBtn" not in translation or "controls.forEach(b=>b.addEventListener" not in translation:
+              raise SystemExit("Platform Admin language switch is not connected to the shared language state")
           for required in [
               "function translateText(source)",
               "function walk(n)",
@@ -122,7 +126,7 @@ jobs:
               if required not in translation:
                   raise SystemExit(f"Dynamic language-switch invariant missing: {required}")
           sw = Path("sw.js").read_text(encoding="utf-8")
-          if 'CACHE_NAME = "wafy-shell-v52"' not in sw:
+          if 'CACHE_NAME = "wafy-shell-v53"' not in sw:
               raise SystemExit("Service worker cache version does not match translation release")
           print("English translation coverage and dynamic language-switch checks passed")
           print("Inline JavaScript syntax, backup integrity, employee clearing, and business deletion checks passed")
