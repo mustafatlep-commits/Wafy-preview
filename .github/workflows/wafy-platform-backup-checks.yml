@@ -114,6 +114,10 @@ jobs:
           for required in [
               "function translateText(source)",
               "function walk(n)",
+              "WAFY text translation skipped:",
+              "WAFY element translation skipped:",
+              "for(const child of Array.from(n.childNodes||[]))walk(child)",
+              "b.textContent=en?'AR':'EN'",
               "new MutationObserver",
               "characterData:true",
               "childList:true",
@@ -126,7 +130,7 @@ jobs:
               if required not in translation:
                   raise SystemExit(f"Dynamic language-switch invariant missing: {required}")
           sw = Path("sw.js").read_text(encoding="utf-8")
-          if 'CACHE_NAME = "wafy-shell-v53"' not in sw:
+          if 'CACHE_NAME = "wafy-shell-v54"' not in sw:
               raise SystemExit("Service worker cache version does not match translation release")
           print("English translation coverage and dynamic language-switch checks passed")
           print("Inline JavaScript syntax, backup integrity, employee clearing, and business deletion checks passed")
